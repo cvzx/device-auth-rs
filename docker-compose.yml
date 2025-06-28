@@ -1,0 +1,27 @@
+services:
+  atenea-rs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - RUST_LOG=info
+      - HOST=0.0.0.0
+      - PORT=3000
+    depends_on:
+      - db
+  db:
+    # Check what version pg on prod
+    image: postgres:15.2
+    ports:
+      - 5435:5432
+    environment:
+      POSTGRES_USER: atenea
+      POSTGRES_PASSWORD: atenea
+      POSTGRES_DB: atenea_development
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
