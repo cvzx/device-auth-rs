@@ -7,14 +7,16 @@ edition = "2024"
 sha2 = "0.10"
 rand = "0.9"
 hex = "0.4"
-chrono = "0.4"
 thiserror = "2.0"
 jsonwebtoken = "9.3"
-axum = "0.8"
+axum = { version = "0.8", features = ["macros"] }
 axum-extra = { version = "0.10", features = ["typed-header"] }
+axum-client-ip = "1.1"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
-sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "tls-native-tls"] }
+chrono = { version = "0.4", features = ["serde"] }
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "tls-native-tls", "chrono"] }
+dotenv = "0.15"
 
 [profile.release]
 debug = false

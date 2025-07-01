@@ -1,4 +1,3 @@
--- Add up migration script here
 CREATE TABLE devices (
     id SERIAL PRIMARY KEY,
     brand VARCHAR NOT NULL,
@@ -26,8 +25,4 @@ CREATE TABLE devices (
     allow_refresh BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- Create unique index on device_uuid
 CREATE UNIQUE INDEX index_devices_on_device_uuid ON devices (device_uuid);
-
--- Add down migration script here
-DROP TABLE IF EXISTS devices CASCADE;

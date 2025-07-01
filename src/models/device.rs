@@ -1,0 +1,114 @@
+use std::net::IpAddr;
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct DeviceParams {
+    pub brand: String,
+    pub brand_model: String,
+    pub device_uuid: String,
+    pub serial_number: String,
+    pub ethernet_mac_address: String,
+    pub wifi_mac_address: Option<String>,
+    pub device_id: Option<String>,
+    pub consumer_id: Option<String>,
+    pub country_code: Option<String>,
+    pub firmware: Option<String>,
+    pub ifa: Option<String>,
+    pub ifa_type: Option<String>,
+    pub iab_tc: Option<String>,
+    pub consent_string: Option<String>,
+    pub new_user: bool,
+    pub lma: bool,
+    pub allow_refresh: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NewDevice {
+    pub brand: String,
+    pub brand_model: String,
+    pub device_uuid: String,
+    pub serial_number: String,
+    pub ethernet_mac_address: String,
+    pub wifi_mac_address: Option<String>,
+    pub device_id: Option<String>,
+    pub consumer_id: Option<String>,
+    pub country_code: Option<String>,
+    pub firmware: Option<String>,
+    pub ifa: Option<String>,
+    pub ifa_type: Option<String>,
+    pub iab_tc: Option<String>,
+    pub consent_string: Option<String>,
+    pub new_user: bool,
+    pub lma: bool,
+    pub allow_refresh: bool,
+    // tracking fields
+    pub current_sign_in_at: Option<DateTime<Utc>>,
+    pub last_sign_in_at: Option<DateTime<Utc>>,
+    pub current_sign_in_ip: Option<String>,
+    pub last_sign_in_ip: Option<String>,
+}
+
+impl NewDevice {
+    pub fn from_params(
+        params: DeviceParams,
+        sign_in_at: DateTime<Utc>,
+        sign_in_ip: IpAddr,
+    ) -> NewDevice {
+        NewDevice {
+            brand: params.brand,
+            brand_model: params.brand_model,
+            device_uuid: params.device_uuid,
+            serial_number: params.serial_number,
+            ethernet_mac_address: params.ethernet_mac_address,
+            wifi_mac_address: params.wifi_mac_address,
+            device_id: params.device_id,
+            consumer_id: params.consumer_id,
+            country_code: params.country_code,
+            firmware: params.firmware,
+            ifa: params.ifa,
+            ifa_type: params.ifa_type,
+            iab_tc: params.iab_tc,
+            consent_string: params.consent_string,
+            new_user: params.new_user,
+            lma: params.lma,
+            allow_refresh: params.allow_refresh,
+            current_sign_in_at: Some(sign_in_at),
+            last_sign_in_at: None,
+            current_sign_in_ip: Some(sign_in_ip.to_string()),
+            last_sign_in_ip: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
+pub struct Device {
+    pub brand: String,
+    pub brand_model: String,
+    pub device_uuid: String,
+    pub serial_number: String,
+    pub ethernet_mac_address: String,
+    pub wifi_mac_address: Option<String>,
+    pub device_id: Option<String>,
+    pub consumer_id: Option<String>,
+    pub country_code: Option<String>,
+    pub firmware: Option<String>,
+    pub ifa: Option<String>,
+    pub ifa_type: Option<String>,
+    pub iab_tc: Option<String>,
+    pub consent_string: Option<String>,
+    pub new_user: bool,
+    pub lma: bool,
+    pub allow_refresh: bool,
+    // tracking fields
+    pub current_sign_in_at: Option<DateTime<Utc>>,
+    pub last_sign_in_at: Option<DateTime<Utc>>,
+    pub current_sign_in_ip: Option<String>,
+    pub last_sign_in_ip: Option<String>,
+    //persistante fields
+    pub id: i64,
+    pub updated_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}
