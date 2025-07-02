@@ -6,7 +6,7 @@ use sqlx::FromRow;
 pub struct NewRefreshToken {
     pub token: String,
     pub jti: String,
-    pub exp: DateTime<Utc>,
+    pub exp: u64,
     pub device_id: i64,
 }
 

@@ -4,13 +4,12 @@ use sqlx::{Acquire, PgExecutor, Postgres};
 // TODO: reimport to short path
 use crate::models::device::{Device, NewDevice};
 
-pub async fn find_by_device_uuid<'a, A>(conn: A, uuid: &str) -> DatabaseResult<Option<Device>>
-where
-    A: Acquire<'a, Database = Postgres>,
-{
-    let mut conn = conn.acquire().await?;
+pub async fn find_by_device_uuid(
+    conn: impl PgExecutor<'_>,
+    uuid: &str,
+) -> DatabaseResult<Option<Device>> {
     let device = sqlx::query_as!(Device, "SELECT * FROM devices WHERE device_uuid = $1", uuid)
-        .fetch_optional(&mut *conn)
+        .fetch_optional(conn)
         .await?;
 
     Ok(device)

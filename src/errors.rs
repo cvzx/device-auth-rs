@@ -15,8 +15,10 @@ pub enum AppError {
     AccessTokenMissing,
     #[error("Refresh token is missing")]
     MissingRefreshToken,
-    #[error("Encoding Access Token failed")]
-    TokenEncodingError,
+    #[error("Device not found")]
+    DeviceNotFound,
+    #[error("Encoding token failed")]
+    TokenEncodingError(#[from] jsonwebtoken::errors::Error),
     #[error("Database error: {0}")]
     DatabaseError(#[from] sqlx::Error),
 }

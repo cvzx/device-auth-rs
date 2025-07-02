@@ -112,3 +112,46 @@ pub struct Device {
     pub updated_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
 }
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct DeviceResponse {
+    pub brand: String,
+    pub brand_model: String,
+    pub device_uuid: String,
+    pub serial_number: String,
+    pub ethernet_mac_address: String,
+    pub wifi_mac_address: Option<String>,
+    pub device_id: Option<String>,
+    pub consumer_id: Option<String>,
+    pub country_code: Option<String>,
+    pub firmware: Option<String>,
+    pub ifa: Option<String>,
+    pub ifa_type: Option<String>,
+    pub iab_tc: Option<String>,
+    pub consent_string: Option<String>,
+    pub new_user: bool,
+    pub lma: bool,
+}
+
+impl From<Device> for DeviceResponse {
+    fn from(device: Device) -> DeviceResponse {
+        DeviceResponse {
+            brand: device.brand,
+            brand_model: device.brand_model,
+            device_uuid: device.device_uuid,
+            serial_number: device.serial_number,
+            ethernet_mac_address: device.ethernet_mac_address,
+            wifi_mac_address: device.wifi_mac_address,
+            device_id: device.device_id,
+            consumer_id: device.consumer_id,
+            country_code: device.country_code,
+            firmware: device.firmware,
+            ifa: device.ifa,
+            ifa_type: device.ifa_type,
+            iab_tc: device.iab_tc,
+            consent_string: device.consent_string,
+            new_user: device.new_user,
+            lma: device.lma,
+        }
+    }
+}
