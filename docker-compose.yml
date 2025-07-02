@@ -16,6 +16,8 @@ services:
     image: postgres:15.2
     ports:
       - 5435:5432
+    # psql logs
+    # command: postgres -c log_statement=all -c log_min_duration_statement=0
     environment:
       POSTGRES_USER: atenea
       POSTGRES_PASSWORD: atenea

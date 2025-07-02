@@ -1,5 +1,5 @@
 use super::DatabaseResult;
-use sqlx::{Acquire, Postgres};
+use sqlx::{Acquire, PgExecutor, Postgres};
 
 // TODO: reimport to short path
 use crate::models::device::{Device, NewDevice};
@@ -16,11 +16,7 @@ where
     Ok(device)
 }
 
-pub async fn upsert_device<'a, A>(conn: A, device: NewDevice) -> DatabaseResult<Device>
-where
-    A: Acquire<'a, Database = Postgres>,
-{
-    let mut conn = conn.acquire().await?;
+pub async fn upsert_device(conn: impl PgExecutor<'_>, device: NewDevice) -> DatabaseResult<Device> {
     let device = sqlx::query_file_as!(
         Device,
         "src/db/queries/upsert_device.sql",
@@ -44,7 +40,7 @@ where
         device.current_sign_in_at,
         device.current_sign_in_ip,
     )
-    .fetch_one(&mut *conn)
+    .fetch_one(conn)
     .await?;
 
     Ok(device)

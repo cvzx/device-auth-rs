@@ -66,7 +66,7 @@ impl AccessTokenClaims {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct TokensResponse {
     pub access_token: String,
     pub refresh_token: String,

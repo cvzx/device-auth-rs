@@ -1,17 +1,13 @@
 use super::DatabaseResult;
-use sqlx::{Acquire, Postgres};
+use sqlx::PgExecutor;
 
 // TODO: reimport to short path
 use crate::models::refresh_token::{NewRefreshToken, RefreshToken};
 
-pub async fn insert_refresh_token<'a, A>(
-    conn: A,
+pub async fn insert_refresh_token(
+    conn: impl PgExecutor<'_>,
     token: NewRefreshToken,
-) -> DatabaseResult<RefreshToken>
-where
-    A: Acquire<'a, Database = Postgres>,
-{
-    let mut conn = conn.acquire().await?;
+) -> DatabaseResult<RefreshToken> {
     let refresh_token = sqlx::query_as!(
         RefreshToken,
         r#"
@@ -29,7 +25,7 @@ where
         token.exp,
         token.device_id,
     )
-    .fetch_one(&mut *conn)
+    .fetch_one(conn)
     .await?;
 
     Ok(refresh_token)

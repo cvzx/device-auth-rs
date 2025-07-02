@@ -14,7 +14,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use rand::{rngs::OsRng, TryRngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{PgPool, PgTransaction};
+use sqlx::{PgExecutor, PgPool, PgTransaction};
 use std::collections::HashMap;
 
 use crate::models::{
@@ -44,21 +44,22 @@ pub async fn check_in_handler(
     State(conn): State<PgPool>,
     ClientIp(remote_ip): ClientIp,
     Json(request): Json<CheckInRequest>,
-) -> Result<Json<TokensResponse>, StatusCode> {
+) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request.device, Utc::now(), remote_ip);
 
-    let device = devices::upsert_device(&conn, new_device)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let (access_token, refresh_token) = generate_tokens(conn, device)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut tx = conn.begin().await?;
+    let device = devices::upsert_device(&mut *tx, new_device).await?;
+    let (access_token, refresh_token) = generate_tokens(&mut *tx, device).await?;
     let response = TokensResponse::new(access_token, refresh_token);
+    tx.commit().await?;
 
     Ok(Json(response))
 }
 
-async fn generate_tokens(conn: PgPool, device: Device) -> AppResult<(AccessToken, RefreshToken)> {
+async fn generate_tokens(
+    conn: impl PgExecutor<'_>,
+    device: Device,
+) -> AppResult<(AccessToken, RefreshToken)> {
     let device_id = device.id;
     let claims = AccessTokenClaims::from_device(device);
 
@@ -69,7 +70,7 @@ async fn generate_tokens(conn: PgPool, device: Device) -> AppResult<(AccessToken
         exp: access_token.expires_at,
         device_id,
     };
-    let refresh_token = tokens::insert_refresh_token(&conn, refresh_token).await?;
+    let refresh_token = tokens::insert_refresh_token(conn, refresh_token).await?;
 
     Ok((access_token, refresh_token))
 }

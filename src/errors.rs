@@ -1,21 +1,43 @@
-use crate::db::DatabaseError;
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::Serialize;
+
+pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, thiserror::Error)]
-//TODO: need good error messages
 pub enum AppError {
-    #[error("Refresh token is missing")]
-    MissingRefreshToken,
     #[error("Access token is invalid")]
     AccessTokenInvalid,
     #[error("Access token is missing")]
     AccessTokenMissing,
-    // TODO: need to add context/source
+    #[error("Refresh token is missing")]
+    MissingRefreshToken,
     #[error("Encoding Access Token failed")]
     TokenEncodingError,
-    #[error("{0}")]
-    DatabaseError(#[from] DatabaseError),
     #[error("Database error: {0}")]
-    SqlxError(#[from] sqlx::Error),
+    DatabaseError(#[from] sqlx::Error),
 }
 
-pub type AppResult<T> = Result<T, AppError>;
+impl IntoResponse for AppError {
+    fn into_response(self) -> Response {
+        #[derive(Serialize)]
+        struct ErrorResponse {
+            message: String,
+        }
+
+        let (status, message) = match self {
+            AppError::AccessTokenInvalid => (StatusCode::UNAUTHORIZED, self.to_string()),
+            AppError::AccessTokenMissing => (StatusCode::UNAUTHORIZED, self.to_string()),
+            AppError::MissingRefreshToken => (StatusCode::BAD_REQUEST, self.to_string()),
+            _ => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Internal server error".to_owned(),
+            ),
+        };
+
+        (status, Json(ErrorResponse { message })).into_response()
+    }
+}
