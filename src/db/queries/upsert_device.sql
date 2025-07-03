@@ -19,9 +19,10 @@ INSERT INTO devices (
     current_sign_in_at,
     last_sign_in_at,
     current_sign_in_ip,
-    last_sign_in_ip
+    last_sign_in_ip,
+    updated_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19, $19)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19, $19, NOW())
 ON CONFLICT (device_uuid)
 DO UPDATE SET
     brand                = EXCLUDED.brand,

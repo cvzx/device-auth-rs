@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 pub mod access_token;
+pub mod blacklisted_token;
 pub mod device;
 pub mod refresh_token;
 

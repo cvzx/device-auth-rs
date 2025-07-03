@@ -5,7 +5,7 @@ use sqlx::PgExecutor;
 // TODO: reimport to short path
 use crate::models::refresh_token::{NewRefreshToken, RefreshToken};
 
-pub async fn insert_refresh_token(
+pub async fn insert(
     conn: impl PgExecutor<'_>,
     token: NewRefreshToken,
 ) -> DatabaseResult<RefreshToken> {
@@ -33,4 +33,23 @@ pub async fn insert_refresh_token(
     .await?;
 
     Ok(refresh_token)
+}
+
+pub async fn delete(
+    conn: impl PgExecutor<'_>,
+    device_id: i64,
+    token: &str,
+) -> DatabaseResult<bool> {
+    let result = sqlx::query!(
+        r#"
+        DELETE FROM refresh_tokens
+        WHERE device_id = $1 AND token = $2;
+        "#,
+        device_id,
+        token,
+    )
+    .execute(conn)
+    .await?;
+
+    Ok(result.rows_affected() > 0)
 }

@@ -1,5 +1,5 @@
 use super::DatabaseResult;
-use sqlx::{Acquire, PgExecutor, Postgres};
+use sqlx::PgExecutor;
 
 // TODO: reimport to short path
 use crate::models::device::{Device, NewDevice};
