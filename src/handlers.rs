@@ -1,5 +1,6 @@
 use axum::{
     extract::{Query, State},
+    http::StatusCode,
     Json,
 };
 use axum_client_ip::ClientIp;
@@ -98,6 +99,7 @@ pub async fn refresh_token_get_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let access_token = access_token.token();
     let refresh_token = &params.refresh_token;
+
     if refresh_token.is_empty() {
         return Err(AppError::MissingRefreshToken);
     }
@@ -105,6 +107,25 @@ pub async fn refresh_token_get_handler(
     let (access_token, refresh_token) = refresh_tokens(conn, access_token, refresh_token).await?;
 
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
+}
+
+pub async fn logout_handler(
+    State(conn): State<PgPool>,
+    TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
+) -> Result<StatusCode, AppError> {
+    let access_token = access_token.token();
+    let claims = authenticate(&conn, access_token).await?;
+
+    let mut tx = conn.begin().await?;
+
+    let device = devices::find_by_device_uuid(&mut *tx, &claims.device_uuid)
+        .await?
+        .ok_or_else(|| AppError::DeviceNotFound)?;
+    revoke_access_token(&mut *tx, claims, &device).await?;
+
+    tx.commit().await?;
+
+    Ok(StatusCode::OK)
 }
 
 async fn refresh_tokens(
@@ -118,25 +139,19 @@ async fn refresh_tokens(
     let claims = authenticate(&conn, access_token).await?;
 
     let mut tx = conn.begin().await?;
+
     let device = devices::find_by_device_uuid(&conn, &claims.device_uuid)
         .await?
         .ok_or_else(|| AppError::DeviceNotFound)?;
     if !refresh_tokens::delete(&mut *tx, device.id, refresh_token).await? {
         return Err(AppError::RefreshTokenInvalid);
     }
+    revoke_access_token(&mut *tx, claims, &device).await?;
+    let tokens = build_tokens(&mut *tx, device).await?;
 
-    let new_blacklisted_token = NewBlacklistedToken {
-        device_id: device.id,
-        jti: claims.jti,
-        exp: claims.exp,
-        effective_at: Utc::now() + Duration::seconds(BLACKLISTED_TOKEN_GRACEFUL as i64),
-    };
-    let _ = blacklisted_tokens::insert(&mut *tx, new_blacklisted_token).await?;
-
-    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await?;
     tx.commit().await?;
 
-    Ok((access_token, refresh_token))
+    Ok(tokens)
 }
 
 async fn authenticate(
@@ -214,6 +229,22 @@ async fn build_refresh_token(
     let token = refresh_tokens::insert(conn, new_refresh_token).await?;
 
     Ok(token)
+}
+
+async fn revoke_access_token(
+    conn: impl PgExecutor<'_>,
+    claims: AccessTokenClaims,
+    device: &Device,
+) -> AppResult<()> {
+    let new_blacklisted_token = NewBlacklistedToken {
+        device_id: device.id,
+        jti: claims.jti,
+        exp: claims.exp,
+        effective_at: Utc::now() + Duration::seconds(BLACKLISTED_TOKEN_GRACEFUL as i64),
+    };
+    blacklisted_tokens::insert(conn, new_blacklisted_token).await?;
+
+    Ok(())
 }
 
 fn secure_random_hex(byte_length: usize) -> String {
