@@ -4,6 +4,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+use super::access_token::AccessTokenClaims;
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct DeviceParams {
     pub brand: String,
@@ -79,6 +81,36 @@ impl NewDevice {
             last_sign_in_at: None,
             current_sign_in_ip: Some(sign_in_ip.to_string()),
             last_sign_in_ip: None,
+        }
+    }
+
+    pub fn from_claims(
+        claims: AccessTokenClaims,
+        serial_number: &str,
+        ethernet_mac_address: &str,
+    ) -> NewDevice {
+        NewDevice {
+            brand: claims.brand,
+            brand_model: claims.brand_model,
+            device_uuid: claims.device_uuid,
+            device_id: claims.device_id,
+            consumer_id: claims.consumer_id,
+            country_code: claims.country_code,
+            firmware: claims.firmware,
+            ifa: claims.ifa,
+            ifa_type: claims.ifa_type,
+            lma: claims.lma,
+            iab_tc: claims.iab_tc,
+            new_user: claims.new_user,
+            consent_string: claims.consent_string,
+            serial_number: serial_number.to_string(),
+            ethernet_mac_address: ethernet_mac_address.to_string(),
+            wifi_mac_address: None,
+            current_sign_in_at: None,
+            last_sign_in_at: None,
+            current_sign_in_ip: None,
+            last_sign_in_ip: None,
+            allow_refresh: true,
         }
     }
 }

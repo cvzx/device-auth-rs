@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use axum_client_ip::ClientIp;
+use axum_client_ip::{ClientIp, RightmostXForwardedFor};
 use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
@@ -13,7 +13,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use rand::{rngs::OsRng, TryRngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{PgExecutor, PgPool};
+use sqlx::{Acquire, PgConnection, PgExecutor, PgPool, Postgres, Transaction};
 
 use crate::models::{
     access_token::{AccessToken, AccessTokenClaims},
@@ -49,6 +49,7 @@ pub async fn check_in_handler(
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
     let mut tx = conn.begin().await?;
+
     let device = devices::upsert_device(&mut *tx, new_device).await?;
     let (access_token, refresh_token) = build_tokens(&mut *tx, device).await?;
 
@@ -57,18 +58,38 @@ pub async fn check_in_handler(
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
 }
 
+#[axum::debug_handler]
 pub async fn device_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
 ) -> Result<Json<DeviceResponse>, AppError> {
     let access_token = access_token.token();
 
-    let claims = authenticate(&conn, access_token).await?;
-    let device = devices::find_by_device_uuid(&conn, &claims.device_uuid)
-        .await?
-        .ok_or_else(|| AppError::DeviceNotFound)?;
+    let mut tx = conn.begin().await?;
+
+    let claims = authenticate(&mut *tx, access_token).await?;
+    let device = find_device(&mut tx, &claims).await?;
+
+    tx.commit().await?;
 
     Ok(Json(DeviceResponse::from(device)))
+}
+
+async fn find_device(conn: &mut PgConnection, claims: &AccessTokenClaims) -> AppResult<Device> {
+    if let Some(device) = devices::find_by_device_uuid(&mut *conn, &claims.device_uuid).await? {
+        Ok(device)
+    } else {
+        // TODO: This solution is to migrate current device information.
+        // It should be removed after all tokens have been migrated.
+        let new_device = NewDevice::from_claims(
+            claims.clone(),
+            "undefined_serial_number",
+            "undefined_ethernet_mac_address",
+        );
+        let device = devices::upsert_device(&mut *conn, new_device).await?;
+
+        Ok(device)
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -114,13 +135,11 @@ pub async fn logout_handler(
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
 ) -> Result<StatusCode, AppError> {
     let access_token = access_token.token();
-    let claims = authenticate(&conn, access_token).await?;
 
     let mut tx = conn.begin().await?;
 
-    let device = devices::find_by_device_uuid(&mut *tx, &claims.device_uuid)
-        .await?
-        .ok_or_else(|| AppError::DeviceNotFound)?;
+    let claims = authenticate(&conn, access_token).await?;
+    let device = find_device(&mut tx, &claims).await?;
     revoke_access_token(&mut *tx, claims, &device).await?;
 
     tx.commit().await?;
@@ -195,13 +214,13 @@ async fn build_tokens(
 }
 
 fn build_access_token(device: Device) -> AppResult<AccessToken> {
-    let enc_key = EncodingKey::from_secret(SECRET.as_ref());
     let jti = secure_random_hex(16);
     let iss = ISSUER.to_string();
     let iat = Utc::now().timestamp() as u64;
-    let exp = iat + TTL;
+    let exp = iat + if device.allow_refresh { TTL } else { LONG_TTL };
 
     let claims = AccessTokenClaims::from_device(device, jti.clone(), iss.clone(), iat, exp);
+    let enc_key = EncodingKey::from_secret(SECRET.as_ref());
     let token = jsonwebtoken::encode(&Header::default(), &claims, &enc_key)?;
 
     Ok(AccessToken {

@@ -11,20 +11,20 @@ pub struct AccessToken {
     pub exp: u64,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccessTokenClaims {
+    pub brand: String,
+    pub brand_model: String,
     pub device_uuid: String,
     pub device_id: Option<String>,
     pub consumer_id: Option<String>,
     pub country_code: Option<String>,
-    pub brand: String,
-    pub new_user: bool,
-    pub brand_model: String,
     pub firmware: Option<String>,
     pub ifa: Option<String>,
     pub ifa_type: Option<String>,
     pub lma: bool,
     pub iab_tc: Option<String>,
+    pub new_user: bool,
     pub consent_string: Option<String>,
 
     // JWT required claims

@@ -18,6 +18,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .nest("/v1", api_routes())
         .nest("/_private", private_routes())
+        .layer(ClientIpSource::RightmostXForwardedFor.into_extension())
+        // TODO: Current clients in prod do not forward read client IP
         .layer(ClientIpSource::ConnectInfo.into_extension())
         .with_state(conn);
 

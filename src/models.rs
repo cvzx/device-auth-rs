@@ -1,24 +1,11 @@
 use access_token::AccessToken;
-use chrono::{DateTime, Utc};
 use refresh_token::RefreshToken;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 
 pub mod access_token;
 pub mod blacklisted_token;
 pub mod device;
 pub mod refresh_token;
-
-#[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
-pub struct BlacklistedToken {
-    pub id: i64,
-    pub jti: String,
-    pub device_id: i64,
-    pub exp: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub effective_at: DateTime<Utc>,
-}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TokensResponse {
