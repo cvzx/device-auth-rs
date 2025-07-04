@@ -84,11 +84,7 @@ impl NewDevice {
         }
     }
 
-    pub fn from_claims(
-        claims: AccessTokenClaims,
-        serial_number: &str,
-        ethernet_mac_address: &str,
-    ) -> NewDevice {
+    pub fn default_from_claims(claims: AccessTokenClaims) -> NewDevice {
         NewDevice {
             brand: claims.brand,
             brand_model: claims.brand_model,
@@ -103,8 +99,8 @@ impl NewDevice {
             iab_tc: claims.iab_tc,
             new_user: claims.new_user,
             consent_string: claims.consent_string,
-            serial_number: serial_number.to_string(),
-            ethernet_mac_address: ethernet_mac_address.to_string(),
+            serial_number: "undefined_serial_number".to_string(),
+            ethernet_mac_address: "undefined_ethernet_mac_address".to_string(),
             wifi_mac_address: None,
             current_sign_in_at: None,
             last_sign_in_at: None,

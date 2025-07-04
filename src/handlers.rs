@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use axum_client_ip::{ClientIp, RightmostXForwardedFor};
+use axum_client_ip::ClientIp;
 use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
@@ -13,7 +13,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use rand::{rngs::OsRng, TryRngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{Acquire, PgConnection, PgExecutor, PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::models::{
     access_token::{AccessToken, AccessTokenClaims},
@@ -81,11 +81,7 @@ async fn find_device(conn: &mut PgConnection, claims: &AccessTokenClaims) -> App
     } else {
         // TODO: This solution is to migrate current device information.
         // It should be removed after all tokens have been migrated.
-        let new_device = NewDevice::from_claims(
-            claims.clone(),
-            "undefined_serial_number",
-            "undefined_ethernet_mac_address",
-        );
+        let new_device = NewDevice::default_from_claims(claims.clone());
         let device = devices::upsert_device(&mut *conn, new_device).await?;
 
         Ok(device)
