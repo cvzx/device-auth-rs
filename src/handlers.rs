@@ -51,12 +51,12 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let mut tx = conn.begin().await?;
+    let mut tx = conn.begin().await.unwrap();
 
-    let device = devices::upsert_device(&mut *tx, new_device).await?;
-    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await?;
+    let device = devices::upsert_device(&mut *tx, new_device).await.unwrap();
+    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await.unwrap();
 
-    tx.commit().await?;
+    tx.commit().await.unwrap();
 
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
 }
@@ -144,7 +144,7 @@ pub async fn logout_handler(
 
     tx.commit().await?;
 
-    Ok(StatusCode::OK)
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn ping_handler(

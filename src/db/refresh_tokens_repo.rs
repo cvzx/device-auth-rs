@@ -1,5 +1,5 @@
 use super::DatabaseResult;
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 
 // TODO: reimport to short path
@@ -10,7 +10,8 @@ pub async fn insert(
     token: NewRefreshToken,
 ) -> DatabaseResult<RefreshToken> {
     let exp = DateTime::from_timestamp(token.exp as i64, 0)
-        .expect("Generated timestamp should always be valid");
+        .expect("Generated timestamp should always be valid")
+        .naive_utc();
 
     let refresh_token = sqlx::query_as!(
         RefreshToken,
@@ -19,10 +20,20 @@ pub async fn insert(
             token,
             jti,
             exp,
-            device_id
+            device_id,
+            created_at,
+            updated_at
         )
-        VALUES ($1, $2, $3, $4)
-        RETURNING *;
+        VALUES ($1, $2, $3, $4, NOW(), NOW())
+        RETURNING
+            -- Can be simplified to * if we change timestamp columns to timestampz
+            id,
+            token,
+            jti,
+            device_id,
+            exp             AT TIME ZONE 'UTC' as "exp!: DateTime<Utc>",
+            created_at      AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
+            updated_at      AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
         "#,
         token.token,
         token.jti,

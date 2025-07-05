@@ -8,6 +8,4 @@ pub enum ServiceError {
     AuthenticatioError,
     #[error("Token is invalid: {0}")]
     InvalidToken(#[from] jsonwebtoken::errors::Error),
-    #[error("Issuer is not match")]
-    InvalidIssuer,
 }

@@ -11,8 +11,6 @@ pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("Access token is invalid")]
-    AccessTokenInvalid,
     #[error("Refresh token is invalid")]
     RefreshTokenInvalid,
     #[error("Refresh token is missing")]
@@ -35,7 +33,6 @@ impl IntoResponse for AppError {
         }
 
         let (status, message) = match self {
-            AppError::AccessTokenInvalid => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::RefreshTokenInvalid => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::MissingRefreshToken => (StatusCode::BAD_REQUEST, self.to_string()),
             _ => (

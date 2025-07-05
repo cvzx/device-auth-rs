@@ -10,7 +10,7 @@ pub struct NewBlacklistedToken {
     pub effective_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlacklistedToken {
     pub id: i64,
     pub jti: String,

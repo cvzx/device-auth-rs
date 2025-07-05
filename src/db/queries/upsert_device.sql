@@ -20,9 +20,10 @@ INSERT INTO devices (
     last_sign_in_at,
     current_sign_in_ip,
     last_sign_in_ip,
+    created_at,
     updated_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19, $19, NOW())
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19, $19, NOW(), NOW())
 ON CONFLICT (device_uuid)
 DO UPDATE SET
     brand                = EXCLUDED.brand,
@@ -47,4 +48,31 @@ DO UPDATE SET
     current_sign_in_at   = EXCLUDED.current_sign_in_at,
     last_sign_in_ip      = devices.current_sign_in_ip,
     current_sign_in_ip   = EXCLUDED.current_sign_in_ip
-RETURNING *;
+RETURNING
+  id,
+  brand,
+  brand_model,
+  device_uuid,
+  serial_number,
+  ethernet_mac_address,
+  wifi_mac_address,
+  device_id,
+  consumer_id,
+  country_code,
+  firmware,
+  ifa,
+  ifa_type,
+  iab_tc,
+  consent_string,
+  -- Can be simplified to * if we change these columns to not null
+  new_user            as "new_user!",
+  lma                 as "lma!",
+  allow_refresh       as "allow_refresh!",
+  current_sign_in_ip,
+  last_sign_in_ip,
+  -- Can be simplified to * if we change timestamp columns to timestampz
+  current_sign_in_at  AT TIME ZONE 'UTC' as "current_sign_in_at: DateTime<Utc>",
+  last_sign_in_at     AT TIME ZONE 'UTC' as "last_sign_in_at: DateTime<Utc>",
+  created_at          AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
+  updated_at          AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
+
