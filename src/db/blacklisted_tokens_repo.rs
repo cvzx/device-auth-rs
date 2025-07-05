@@ -54,6 +54,7 @@ pub async fn insert(
             updated_at
         )
         VALUES ($1, $2, $3, $4, NOW(), NOW())
+        ON CONFLICT (jti) DO NOTHING
         RETURNING
             -- Can be simplified to * if we change timestamp columns to timestampz
             id,

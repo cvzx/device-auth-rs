@@ -35,6 +35,14 @@ impl IntoResponse for AppError {
         let (status, message) = match self {
             AppError::RefreshTokenInvalid => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::MissingRefreshToken => (StatusCode::BAD_REQUEST, self.to_string()),
+
+            AppError::ServiceError(ServiceError::AuthenticationError) => (
+                StatusCode::UNAUTHORIZED,
+                "Authentication failed".to_string(),
+            ),
+            AppError::ServiceError(ServiceError::InvalidToken(_)) => {
+                (StatusCode::UNAUTHORIZED, "Invalid token".to_string())
+            }
             _ => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Internal server error".to_owned(),

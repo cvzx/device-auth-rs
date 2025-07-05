@@ -51,12 +51,12 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let mut tx = conn.begin().await.unwrap();
+    let mut tx = conn.begin().await?;
 
-    let device = devices::upsert_device(&mut *tx, new_device).await.unwrap();
-    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await.unwrap();
+    let device = devices::upsert_device(&mut *tx, new_device).await?;
+    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await?;
 
-    tx.commit().await.unwrap();
+    tx.commit().await?;
 
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
 }
@@ -172,10 +172,12 @@ async fn refresh_tokens(
     let device = devices::find_by_device_uuid(&mut *tx, &claims.device_uuid)
         .await?
         .ok_or_else(|| AppError::DeviceNotFound)?;
+
     if !refresh_tokens::delete(&mut *tx, device.id, refresh_token).await? {
         return Err(AppError::RefreshTokenInvalid);
     }
     revoke_access_token(&mut *tx, claims, &device).await?;
+
     let tokens = build_tokens(&mut *tx, device).await?;
 
     tx.commit().await?;

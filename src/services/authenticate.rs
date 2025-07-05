@@ -21,7 +21,7 @@ pub async fn authenticate(
     };
 
     if is_blacklisted(conn, &claims.jti).await? {
-        return Err(ServiceError::AuthenticatioError);
+        return Err(ServiceError::AuthenticationError);
     }
 
     Ok(claims)
