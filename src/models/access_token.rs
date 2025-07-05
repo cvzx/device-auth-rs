@@ -29,7 +29,7 @@ pub struct AccessTokenClaims {
 
     // JWT required claims
     pub jti: String,
-    pub iss: String,
+    pub iss: Option<String>,
     pub iat: u64,
     pub exp: u64,
 }
@@ -38,7 +38,7 @@ impl AccessTokenClaims {
     pub fn from_device(
         device: Device,
         jti: String,
-        iss: String,
+        iss: Option<String>,
         iat: u64,
         exp: u64,
     ) -> AccessTokenClaims {

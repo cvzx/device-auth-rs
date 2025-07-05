@@ -16,8 +16,7 @@ pub fn api_routes() -> Router<PgPool> {
             post(handlers::refresh_token_post_handler).get(handlers::refresh_token_get_handler),
         )
         .route("/logout", delete(handlers::logout_handler))
-        // TODO: Check if authentication needed for this enpdoint
-        .route("/ping", get(|| async { StatusCode::OK }))
+        .route("/ping", get(handlers::ping_handler))
 }
 
 pub fn private_routes() -> Router<PgPool> {

@@ -5,6 +5,8 @@ use axum::{
 };
 use serde::Serialize;
 
+use crate::services::errors::ServiceError;
+
 pub type AppResult<T> = Result<T, AppError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -21,6 +23,8 @@ pub enum AppError {
     TokenEncodingError(#[from] jsonwebtoken::errors::Error),
     #[error("Database error: {0}")]
     DatabaseError(#[from] sqlx::Error),
+    #[error("Service error: {0}")]
+    ServiceError(#[from] ServiceError),
 }
 
 impl IntoResponse for AppError {
