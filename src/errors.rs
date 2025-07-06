@@ -3,9 +3,10 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use deadpool_redis::redis::RedisError;
 use serde::Serialize;
 
-use crate::services::errors::ServiceError;
+use crate::{db::DatabaseError, services::errors::ServiceError};
 
 pub type AppResult<T> = Result<T, AppError>;
 
@@ -13,14 +14,28 @@ pub type AppResult<T> = Result<T, AppError>;
 pub enum AppError {
     #[error("Refresh token is invalid")]
     RefreshTokenInvalid,
+
     #[error("Refresh token is missing")]
     MissingRefreshToken,
+
     #[error("Device not found")]
     DeviceNotFound,
+
     #[error("Encoding token failed")]
     TokenEncodingError(#[from] jsonwebtoken::errors::Error),
+
     #[error("Database error: {0}")]
-    DatabaseError(#[from] sqlx::Error),
+    DatabaseError(#[from] DatabaseError),
+
+    #[error("Database error: {0}")]
+    SqlxError(#[from] sqlx::Error),
+
+    #[error("Database redis pool error: {0}")]
+    RedisPoolError(#[from] deadpool_redis::PoolError),
+
+    #[error("Database redis error: {0}")]
+    RedisError(#[from] RedisError),
+
     #[error("Service error: {0}")]
     ServiceError(#[from] ServiceError),
 }

@@ -3,11 +3,10 @@ use axum::{
     routing::{delete, get, post},
     Router,
 };
-use sqlx::PgPool;
 
-use crate::handlers;
+use crate::{handlers, AppState};
 
-pub fn api_routes() -> Router<PgPool> {
+pub fn api_routes() -> Router<AppState> {
     Router::new()
         .route("/check_in", post(handlers::check_in_handler))
         .route("/device", get(handlers::device_handler))
@@ -19,6 +18,6 @@ pub fn api_routes() -> Router<PgPool> {
         .route("/ping", get(handlers::ping_handler))
 }
 
-pub fn private_routes() -> Router<PgPool> {
+pub fn private_routes() -> Router<AppState> {
     Router::new().route("/ping", get(|| async { StatusCode::OK }))
 }

@@ -3,6 +3,7 @@ use std::{net::SocketAddr, time::Duration};
 use axum::{extract::Request, http::Response, Router};
 use axum_client_ip::ClientIpSource;
 use routes::{api_routes, private_routes};
+use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 use tracing::Span;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -13,6 +14,12 @@ mod handlers;
 mod models;
 mod routes;
 mod services;
+
+#[derive(Debug, Clone)]
+struct AppState {
+    pub pg_pool: PgPool,
+    pub redis_pool: deadpool_redis::Pool,
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -26,7 +33,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let conn = db::connection::create_pool().await?;
+    let pg_pool = db::connection::create_pg_pool().await?;
+    let redis_pool = db::connection::create_redis_pool().await?;
+
+    let app_state = AppState {
+        pg_pool,
+        redis_pool,
+    };
 
     let app = Router::new()
         .nest("/v1", api_routes())
@@ -42,7 +55,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     tracing::error!(latency = ?latency, "HTTP request failed");
                 }),
         )
-        .with_state(conn);
+        .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
 

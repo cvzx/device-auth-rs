@@ -1,8 +1,7 @@
+use deadpool_redis::redis::AsyncCommands;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
-use sqlx::PgExecutor;
 
 use crate::{
-    db::blacklisted_tokens_repo as blacklisted_tokens,
     handlers::{ISSUER, SECRET},
     models::access_token::AccessTokenClaims,
 };
@@ -10,7 +9,7 @@ use crate::{
 use super::errors::{ServiceError, ServiceResult};
 
 pub async fn authenticate(
-    conn: impl PgExecutor<'_>,
+    conn: deadpool_redis::Pool,
     access_token: &str,
     verify: bool,
 ) -> ServiceResult<AccessTokenClaims> {
@@ -20,7 +19,7 @@ pub async fn authenticate(
         decode_insecure(&access_token)?
     };
 
-    if is_blacklisted(conn, &claims.jti).await? {
+    if is_in_blacklist(conn, &claims.jti).await? {
         return Err(ServiceError::AuthenticationError);
     }
 
@@ -49,8 +48,11 @@ fn decode_insecure(token: &str) -> ServiceResult<AccessTokenClaims> {
     Ok(claims)
 }
 
-async fn is_blacklisted(conn: impl PgExecutor<'_>, jti: &str) -> ServiceResult<bool> {
-    Ok(blacklisted_tokens::find_effective_by_jti(conn, jti)
-        .await?
-        .is_some())
+async fn is_in_blacklist(conn: deadpool_redis::Pool, jti: &str) -> ServiceResult<bool> {
+    let mut conn = conn.get().await?;
+
+    let key = format!("blacklist:jti:{}", jti);
+    let exists: bool = conn.exists(key).await?;
+
+    Ok(exists)
 }
