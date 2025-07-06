@@ -44,6 +44,7 @@ pub struct CheckInRequest {
     pub device: DeviceParams,
 }
 
+#[tracing::instrument(err)]
 pub async fn check_in_handler(
     State(conn): State<PgPool>,
     ClientIp(remote_ip): ClientIp,
@@ -62,6 +63,7 @@ pub async fn check_in_handler(
 }
 
 #[axum::debug_handler]
+#[tracing::instrument(err)]
 pub async fn device_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
@@ -83,6 +85,7 @@ pub struct RefreshRequest {
     pub refresh_token: String,
 }
 
+#[tracing::instrument(err)]
 pub async fn refresh_token_post_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
@@ -99,6 +102,7 @@ pub async fn refresh_token_post_handler(
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
 }
 
+#[tracing::instrument(err)]
 pub async fn refresh_token_get_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
@@ -116,19 +120,7 @@ pub async fn refresh_token_get_handler(
     Ok(Json(TokensResponse::new(access_token, refresh_token)))
 }
 
-async fn find_device(conn: &mut PgConnection, claims: &AccessTokenClaims) -> AppResult<Device> {
-    if let Some(device) = devices::find_by_device_uuid(&mut *conn, &claims.device_uuid).await? {
-        Ok(device)
-    } else {
-        // TODO: This solution is to migrate current device information.
-        // It should be removed after all tokens have been migrated.
-        let new_device = NewDevice::default_from_claims(claims.clone());
-        let device = devices::upsert_device(&mut *conn, new_device).await?;
-
-        Ok(device)
-    }
-}
-
+#[tracing::instrument(err)]
 pub async fn logout_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
@@ -147,6 +139,7 @@ pub async fn logout_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[tracing::instrument(err)]
 pub async fn ping_handler(
     State(conn): State<PgPool>,
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
@@ -155,6 +148,19 @@ pub async fn ping_handler(
     authenticate(&conn, access_token, true).await?;
 
     Ok(StatusCode::OK)
+}
+
+async fn find_device(conn: &mut PgConnection, claims: &AccessTokenClaims) -> AppResult<Device> {
+    if let Some(device) = devices::find_by_device_uuid(&mut *conn, &claims.device_uuid).await? {
+        Ok(device)
+    } else {
+        // TODO: This solution is to migrate current device information.
+        // It should be removed after all tokens have been migrated.
+        let new_device = NewDevice::default_from_claims(claims.clone());
+        let device = devices::upsert_device(&mut *conn, new_device).await?;
+
+        Ok(device)
+    }
 }
 
 async fn refresh_tokens(
