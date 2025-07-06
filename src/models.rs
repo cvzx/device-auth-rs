@@ -3,7 +3,6 @@ use refresh_token::RefreshToken;
 use serde::{Deserialize, Serialize};
 
 pub mod access_token;
-pub mod blacklisted_token;
 pub mod device;
 pub mod refresh_token;
 

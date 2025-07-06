@@ -8,26 +8,22 @@ use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
 };
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use deadpool_redis::redis::AsyncCommands;
 use jsonwebtoken::{EncodingKey, Header};
 use rand::{rngs::OsRng, TryRngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{PgConnection, PgExecutor, PgPool};
+use sqlx::{PgExecutor, PgPool};
 
 use crate::{
-    db::{
-        blacklisted_tokens_repo as blacklisted_tokens, devices_repo as devices,
-        refresh_tokens_repo as refresh_tokens,
-    },
+    db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens},
     errors::{AppError, AppResult},
     AppState,
 };
 use crate::{
     models::{
         access_token::{AccessToken, AccessTokenClaims},
-        blacklisted_token::NewBlacklistedToken,
         device::{Device, DeviceParams, DeviceResponse, NewDevice},
         refresh_token::{NewRefreshToken, RefreshToken},
         TokensResponse,
@@ -39,7 +35,7 @@ use crate::{
 pub static SECRET: &'static [u8; 13] = b"my-secret-key";
 static TTL: u64 = 250;
 static LONG_TTL: u64 = 31536000;
-static BLACKLISTED_TOKEN_GRACEFUL: u64 = 60;
+//static BLACKLISTED_TOKEN_GRACEFUL: u64 = 60;
 pub static ISSUER: &'static str = "TEST_ISSUER";
 
 #[derive(Debug, Deserialize, Serialize)]
