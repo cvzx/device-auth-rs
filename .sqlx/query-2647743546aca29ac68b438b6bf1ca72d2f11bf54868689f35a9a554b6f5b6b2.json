@@ -1,0 +1,178 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO devices (\n    brand,\n    brand_model,\n    device_uuid,\n    serial_number,\n    ethernet_mac_address,\n    wifi_mac_address,\n    device_id,\n    consumer_id,\n    country_code,\n    firmware,\n    ifa,\n    ifa_type,\n    iab_tc,\n    consent_string,\n    new_user,\n    lma,\n    allow_refresh,\n    current_sign_in_at,\n    last_sign_in_at,\n    current_sign_in_ip,\n    last_sign_in_ip,\n    created_at,\n    updated_at\n)\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19, $19, NOW(), NOW())\nON CONFLICT (device_uuid)\nDO UPDATE SET\n    brand                = EXCLUDED.brand,\n    brand_model          = EXCLUDED.brand_model,\n    serial_number        = EXCLUDED.serial_number,\n    ethernet_mac_address = EXCLUDED.ethernet_mac_address,\n    wifi_mac_address     = EXCLUDED.wifi_mac_address,\n    device_id            = EXCLUDED.device_id,\n    consumer_id          = EXCLUDED.consumer_id,\n    country_code         = EXCLUDED.country_code,\n    firmware             = EXCLUDED.firmware,\n    ifa                  = EXCLUDED.ifa,\n    ifa_type             = EXCLUDED.ifa_type,\n    iab_tc               = EXCLUDED.iab_tc,\n    consent_string       = EXCLUDED.consent_string,\n    new_user             = EXCLUDED.new_user,\n    lma                  = EXCLUDED.lma,\n    allow_refresh        = EXCLUDED.allow_refresh,\n\n    -- Implementation shift login\n    last_sign_in_at      = devices.current_sign_in_at,\n    current_sign_in_at   = EXCLUDED.current_sign_in_at,\n    last_sign_in_ip      = devices.current_sign_in_ip,\n    current_sign_in_ip   = EXCLUDED.current_sign_in_ip\nRETURNING\n  id,\n  brand,\n  brand_model,\n  device_uuid,\n  serial_number,\n  ethernet_mac_address,\n  wifi_mac_address,\n  device_id,\n  consumer_id,\n  country_code,\n  firmware,\n  ifa,\n  ifa_type,\n  iab_tc,\n  consent_string,\n  -- Can be simplified to * if we change these columns to not null\n  new_user            as \"new_user!\",\n  lma                 as \"lma!\",\n  allow_refresh       as \"allow_refresh!\",\n  current_sign_in_ip,\n  last_sign_in_ip,\n  -- Can be simplified to * if we change timestamp columns to timestampz\n  current_sign_in_at  AT TIME ZONE 'UTC' as \"current_sign_in_at: DateTime<Utc>\",\n  last_sign_in_at     AT TIME ZONE 'UTC' as \"last_sign_in_at: DateTime<Utc>\",\n  created_at          AT TIME ZONE 'UTC' as \"created_at!: DateTime<Utc>\",\n  updated_at          AT TIME ZONE 'UTC' as \"updated_at!: DateTime<Utc>\"\n\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "brand",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "brand_model",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "device_uuid",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "serial_number",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "ethernet_mac_address",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "wifi_mac_address",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "device_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 8,
+        "name": "consumer_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "country_code",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "firmware",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "ifa",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "ifa_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "iab_tc",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "consent_string",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 15,
+        "name": "new_user!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "lma!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "allow_refresh!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 18,
+        "name": "current_sign_in_ip",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 19,
+        "name": "last_sign_in_ip",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 20,
+        "name": "current_sign_in_at: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 21,
+        "name": "last_sign_in_at: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 22,
+        "name": "created_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 23,
+        "name": "updated_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Timestamp",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2647743546aca29ac68b438b6bf1ca72d2f11bf54868689f35a9a554b6f5b6b2"
+}

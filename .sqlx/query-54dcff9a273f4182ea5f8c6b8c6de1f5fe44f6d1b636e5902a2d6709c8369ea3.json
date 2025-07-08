@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO refresh_tokens (\n            token,\n            jti,\n            exp,\n            device_id,\n            created_at,\n            updated_at\n        )\n        VALUES ($1, $2, $3, $4, NOW(), NOW())\n        RETURNING\n            -- Can be simplified to * if we change timestamp columns to timestampz\n            id,\n            token,\n            jti,\n            device_id,\n            exp             AT TIME ZONE 'UTC' as \"exp!: DateTime<Utc>\",\n            created_at      AT TIME ZONE 'UTC' as \"created_at!: DateTime<Utc>\",\n            updated_at      AT TIME ZONE 'UTC' as \"updated_at!: DateTime<Utc>\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "token",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "jti",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "device_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "exp!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Timestamp",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "54dcff9a273f4182ea5f8c6b8c6de1f5fe44f6d1b636e5902a2d6709c8369ea3"
+}
