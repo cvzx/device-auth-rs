@@ -9,15 +9,27 @@ pub enum ServiceError {
     #[error("Database error: {0}")]
     DatabaseError(#[from] DatabaseError),
 
-    #[error("Authentication failed")]
-    AuthenticationError,
+    #[error("Database error: {0}")]
+    SqlxError(#[from] sqlx::Error),
 
     #[error("Database redis pool error: {0}")]
     RedisPoolError(#[from] deadpool_redis::PoolError),
 
+    #[error("Database redis error: {0}")]
+    RedisError(#[from] RedisError),
+
+    #[error("Authentication failed")]
+    AuthenticationError,
+
     #[error("Token is invalid: {0}")]
     InvalidToken(#[from] jsonwebtoken::errors::Error),
 
-    #[error("Database redis error: {0}")]
-    RedisError(#[from] RedisError),
+    #[error("Refresh token is invalid")]
+    InvalidRefreshToken,
+
+    #[error("Refresh Token doesn't match Access Token")]
+    TokenMismatch,
+
+    #[error("Device with id: {0} not found")]
+    DeviceNotFound(i64),
 }

@@ -5,6 +5,34 @@ use sqlx::PgExecutor;
 // TODO: reimport to short path
 use crate::models::device::{Device, NewDevice};
 
+pub async fn find_by_id(conn: impl PgExecutor<'_>, id: i64) -> DatabaseResult<Option<Device>> {
+    let device = sqlx::query_as!(
+        Device,
+        r#"
+        SELECT
+            id, brand, brand_model, device_uuid, serial_number, ethernet_mac_address, wifi_mac_address,
+            device_id, consumer_id, country_code, firmware, ifa, ifa_type, iab_tc, consent_string,
+
+            -- Can be simplified to * if we change these columns to not null
+            new_user            as "new_user!",
+            lma                 as "lma!",
+            allow_refresh       as "allow_refresh!",
+            current_sign_in_ip, last_sign_in_ip,
+
+            -- Can be simplified to * if we change timestamp columns to timestampz
+            current_sign_in_at  AT TIME ZONE 'UTC' as "current_sign_in_at: DateTime<Utc>",
+            last_sign_in_at     AT TIME ZONE 'UTC' as "last_sign_in_at: DateTime<Utc>",
+            created_at          AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
+            updated_at          AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
+        FROM devices WHERE id = $1"#,
+        id
+    )
+    .fetch_optional(conn)
+    .await?;
+
+    Ok(device)
+}
+
 pub async fn find_by_device_uuid(
     conn: impl PgExecutor<'_>,
     uuid: &str,

@@ -14,6 +14,7 @@ mod handlers;
 mod models;
 mod routes;
 mod services;
+mod utils;
 
 #[derive(Debug, Clone)]
 struct AppState {
@@ -47,14 +48,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .layer(ClientIpSource::RightmostXForwardedFor.into_extension())
         // TODO: Current clients in prod do not forward read client IP
         .layer(ClientIpSource::ConnectInfo.into_extension())
-        .layer(
-            TraceLayer::new_for_http()
-                .on_request(|_request: &Request<_>, _span: &Span| {})
-                .on_response(|_response: &Response<_>, _latency: Duration, _span: &Span| {})
-                .on_failure(|_error, latency: Duration, _span: &Span| {
-                    tracing::error!(latency = ?latency, "HTTP request failed");
-                }),
-        )
+        //.layer(
+        //    TraceLayer::new_for_http()
+        //        .on_request(|_request: &Request<_>, _span: &Span| {})
+        //        .on_response(|_response: &Response<_>, _latency: Duration, _span: &Span| {})
+        //        .on_failure(|_error, latency: Duration, _span: &Span| {
+        //            tracing::error!(latency = ?latency, "HTTP request failed");
+        //        }),
+        //)
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();

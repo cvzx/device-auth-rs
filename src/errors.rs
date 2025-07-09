@@ -8,18 +8,10 @@ use serde::Serialize;
 
 use crate::{db::DatabaseError, services::errors::ServiceError};
 
-pub type AppResult<T> = Result<T, AppError>;
-
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("Refresh token is invalid")]
-    RefreshTokenInvalid,
-
     #[error("Refresh token is missing")]
     MissingRefreshToken,
-
-    #[error("Device not found")]
-    DeviceNotFound,
 
     #[error("Encoding token failed")]
     TokenEncodingError(#[from] jsonwebtoken::errors::Error),
@@ -48,7 +40,6 @@ impl IntoResponse for AppError {
         }
 
         let (status, message) = match self {
-            AppError::RefreshTokenInvalid => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::MissingRefreshToken => (StatusCode::BAD_REQUEST, self.to_string()),
 
             AppError::ServiceError(ServiceError::AuthenticationError) => (

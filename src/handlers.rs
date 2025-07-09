@@ -9,32 +9,25 @@ use axum_extra::{
     TypedHeader,
 };
 use chrono::Utc;
-use deadpool_redis::redis::AsyncCommands;
-use jsonwebtoken::{EncodingKey, Header};
-use rand::{rngs::OsRng, TryRngCore};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use sqlx::{PgExecutor, PgPool};
 
 use crate::{
-    db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens},
-    errors::{AppError, AppResult},
-    AppState,
-};
-use crate::{
-    models::{
-        access_token::{AccessToken, AccessTokenClaims},
-        device::{Device, DeviceParams, DeviceResponse, NewDevice},
-        refresh_token::{NewRefreshToken, RefreshToken},
-        TokensResponse,
+    errors::AppError,
+    models::{DeviceParams, DeviceResponse, NewDevice, TokensResponse},
+    services::{
+        authenticate::authenticate, check_in::check_in, device::find_device,
+        refresh::refresh_tokens, revoke::revoke_access_token,
     },
-    services::authenticate::authenticate,
+    AppState,
 };
 
 // TODO: to config
 pub static SECRET: &'static [u8; 13] = b"my-secret-key";
-static TTL: u64 = 250;
-static LONG_TTL: u64 = 31536000;
+pub static TTL: u64 = 250;
+pub static LONG_TTL: u64 = 31536000;
+
+// 7 days
+pub static REFRESH_TOKEN_TTL: u64 = 604_800;
 //static BLACKLISTED_TOKEN_GRACEFUL: u64 = 60;
 pub static ISSUER: &'static str = "TEST_ISSUER";
 
@@ -51,14 +44,9 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let mut tx = app_state.pg_pool.begin().await?;
+    let tokens = check_in(app_state.pg_pool, new_device).await?;
 
-    let device = devices::upsert_device(&mut *tx, new_device).await?;
-    let (access_token, refresh_token) = build_tokens(&mut *tx, device).await?;
-
-    tx.commit().await?;
-
-    Ok(Json(TokensResponse::new(access_token, refresh_token)))
+    Ok(Json(TokensResponse::new(tokens)))
 }
 
 #[axum::debug_handler]
@@ -88,14 +76,20 @@ pub async fn refresh_token_post_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let access_token = access_token.token();
     let refresh_token = &request_body.refresh_token;
+
     if refresh_token.is_empty() {
         return Err(AppError::MissingRefreshToken);
     }
 
-    let (access_token, refresh_token) =
-        refresh_tokens(app_state, access_token, refresh_token).await?;
+    let new_tokens = refresh_tokens(
+        app_state.pg_pool,
+        app_state.redis_pool,
+        access_token,
+        refresh_token,
+    )
+    .await?;
 
-    Ok(Json(TokensResponse::new(access_token, refresh_token)))
+    Ok(Json(TokensResponse::new(new_tokens)))
 }
 
 #[tracing::instrument(err)]
@@ -111,10 +105,15 @@ pub async fn refresh_token_get_handler(
         return Err(AppError::MissingRefreshToken);
     }
 
-    let (access_token, refresh_token) =
-        refresh_tokens(app_state, access_token, refresh_token).await?;
+    let new_tokens = refresh_tokens(
+        app_state.pg_pool,
+        app_state.redis_pool,
+        access_token,
+        refresh_token,
+    )
+    .await?;
 
-    Ok(Json(TokensResponse::new(access_token, refresh_token)))
+    Ok(Json(TokensResponse::new(new_tokens)))
 }
 
 #[tracing::instrument(err)]
@@ -123,9 +122,10 @@ pub async fn logout_handler(
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
 ) -> Result<StatusCode, AppError> {
     let access_token = access_token.token();
+
     let claims = authenticate(app_state.redis_pool.clone(), access_token, true).await?;
 
-    revoke_access_token(app_state.redis_pool, claims).await?;
+    revoke_access_token(app_state.redis_pool, &claims).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -136,132 +136,8 @@ pub async fn ping_handler(
     TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
 ) -> Result<StatusCode, AppError> {
     let access_token = access_token.token();
+
     authenticate(app_state.redis_pool, access_token, true).await?;
 
     Ok(StatusCode::OK)
-}
-
-async fn find_device(conn: PgPool, claims: &AccessTokenClaims) -> AppResult<Device> {
-    let mut conn = conn.begin().await?;
-
-    let device = if let Some(device) =
-        devices::find_by_device_uuid(&mut *conn, &claims.device_uuid).await?
-    {
-        device
-    } else {
-        // TODO: This solution is to migrate current device information.
-        // It should be removed after all tokens have been migrated.
-        let new_device = NewDevice::default_from_claims(claims.clone());
-
-        devices::upsert_device(&mut *conn, new_device).await?
-    };
-
-    conn.commit().await?;
-
-    Ok(device)
-}
-
-async fn refresh_tokens(
-    app_state: AppState,
-    access_token: &str,
-    refresh_token: &str,
-) -> AppResult<(AccessToken, RefreshToken)> {
-    if refresh_token.is_empty() {
-        return Err(AppError::MissingRefreshToken);
-    }
-    let claims = authenticate(app_state.redis_pool.clone(), access_token, false).await?;
-
-    let mut tx = app_state.pg_pool.begin().await?;
-
-    let device = devices::find_by_device_uuid(&mut *tx, &claims.device_uuid)
-        .await?
-        .ok_or_else(|| AppError::DeviceNotFound)?;
-
-    if !refresh_tokens::delete(&mut *tx, device.id, refresh_token).await? {
-        return Err(AppError::RefreshTokenInvalid);
-    }
-
-    let tokens = build_tokens(&mut *tx, device).await?;
-
-    revoke_access_token(app_state.redis_pool, claims).await?;
-
-    tx.commit().await?;
-
-    Ok(tokens)
-}
-
-async fn build_tokens(
-    conn: impl PgExecutor<'_>,
-    device: Device,
-) -> AppResult<(AccessToken, RefreshToken)> {
-    let device_id = device.id;
-    let access = build_access_token(device)?;
-    let refresh = build_refresh_token(conn, access.jti.clone(), access.exp, device_id).await?;
-
-    Ok((access, refresh))
-}
-
-fn build_access_token(device: Device) -> AppResult<AccessToken> {
-    let jti = secure_random_hex(16);
-    let iss = ISSUER.to_string();
-    let iat = Utc::now().timestamp() as u64;
-    let exp = iat + if device.allow_refresh { TTL } else { LONG_TTL };
-
-    let claims = AccessTokenClaims::from_device(device, jti.clone(), Some(iss.clone()), iat, exp);
-    let enc_key = EncodingKey::from_secret(SECRET);
-    let token = jsonwebtoken::encode(&Header::default(), &claims, &enc_key)?;
-
-    Ok(AccessToken {
-        token,
-        jti,
-        iss,
-        iat,
-        exp,
-    })
-}
-
-async fn build_refresh_token(
-    conn: impl PgExecutor<'_>,
-    jti: String,
-    exp: u64,
-    device_id: i64,
-) -> AppResult<RefreshToken> {
-    let new_refresh_token = NewRefreshToken {
-        token: sha256_random_hex(16),
-        jti,
-        exp,
-        device_id,
-    };
-
-    let token = refresh_tokens::insert(conn, new_refresh_token).await?;
-
-    Ok(token)
-}
-
-async fn revoke_access_token(
-    conn: deadpool_redis::Pool,
-    claims: AccessTokenClaims,
-) -> AppResult<()> {
-    let mut conn = conn.get().await?;
-
-    let key = format!("blacklist:jti:{}", &claims.jti);
-    let exp = claims.exp;
-
-    let _: () = conn.set_ex(key, &claims.jti, exp).await?;
-
-    Ok(())
-}
-
-fn secure_random_hex(byte_length: usize) -> String {
-    let mut bytes = vec![0u8; byte_length];
-    OsRng.try_fill_bytes(&mut bytes).unwrap();
-
-    hex::encode(bytes)
-}
-
-fn sha256_random_hex(byte_length: usize) -> String {
-    let mut bytes = vec![0u8; byte_length];
-    OsRng.try_fill_bytes(&mut bytes).unwrap();
-
-    hex::encode(Sha256::digest(&bytes))
 }

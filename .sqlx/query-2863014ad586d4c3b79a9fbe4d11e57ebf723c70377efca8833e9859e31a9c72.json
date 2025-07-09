@@ -11,72 +11,72 @@
       {
         "ordinal": 1,
         "name": "brand",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 2,
         "name": "brand_model",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 3,
         "name": "device_uuid",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 4,
         "name": "serial_number",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 5,
         "name": "ethernet_mac_address",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 6,
         "name": "wifi_mac_address",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 7,
         "name": "device_id",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 8,
         "name": "consumer_id",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 9,
         "name": "country_code",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 10,
         "name": "firmware",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 11,
         "name": "ifa",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 12,
         "name": "ifa_type",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 13,
         "name": "iab_tc",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 14,
         "name": "consent_string",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 15,
@@ -96,12 +96,12 @@
       {
         "ordinal": 18,
         "name": "current_sign_in_ip",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 19,
         "name": "last_sign_in_ip",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 20,

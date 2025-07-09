@@ -1,11 +1,12 @@
+-- TODO: Can be removed if move blacklisted tokens to redis
 CREATE TABLE blacklisted_tokens (
-    id SERIAL PRIMARY KEY,
-    jti VARCHAR NOT NULL,
+    id BIGSERIAL PRIMARY KEY,
+    jti TEXT NOT NULL,
     device_id BIGINT NOT NULL,
-    exp TIMESTAMPTZ NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    effective_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    exp TIMESTAMP NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    effective_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX index_blacklisted_tokens_on_device_id ON blacklisted_tokens (device_id);
@@ -14,6 +15,5 @@ CREATE INDEX index_blacklisted_tokens_on_exp ON blacklisted_tokens (exp);
 CREATE UNIQUE INDEX index_blacklisted_tokens_on_jti ON blacklisted_tokens (jti);
 
 ALTER TABLE blacklisted_tokens 
-ADD CONSTRAINT fk_blacklisted_tokens_device_id 
+ADD CONSTRAINT blacklisted_tokens_device_id_fk 
 FOREIGN KEY (device_id) REFERENCES devices (id);
-

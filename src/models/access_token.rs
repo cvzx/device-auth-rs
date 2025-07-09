@@ -6,9 +6,21 @@ use super::device::Device;
 pub struct AccessToken {
     pub token: String,
     pub jti: String,
-    pub iss: String,
+    pub iss: Option<String>,
     pub iat: u64,
     pub exp: u64,
+}
+
+impl AccessToken {
+    pub fn from_claims(claims: AccessTokenClaims, token: String) -> AccessToken {
+        AccessToken {
+            token,
+            jti: claims.jti,
+            iss: claims.iss,
+            iat: claims.iat,
+            exp: claims.exp,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

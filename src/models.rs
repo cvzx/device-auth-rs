@@ -1,10 +1,12 @@
-use access_token::AccessToken;
-use refresh_token::RefreshToken;
 use serde::{Deserialize, Serialize};
 
 pub mod access_token;
 pub mod device;
 pub mod refresh_token;
+
+pub use access_token::{AccessToken, AccessTokenClaims};
+pub use device::{Device, DeviceParams, DeviceResponse, NewDevice};
+pub use refresh_token::{NewRefreshToken, RefreshToken};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TokensResponse {
@@ -16,7 +18,9 @@ pub struct TokensResponse {
 }
 
 impl TokensResponse {
-    pub fn new(access_token: AccessToken, refresh_token: RefreshToken) -> TokensResponse {
+    pub fn new(tokens: (AccessToken, RefreshToken)) -> TokensResponse {
+        let (access_token, refresh_token) = tokens;
+
         TokensResponse {
             access_token: access_token.token,
             refresh_token: refresh_token.token,

@@ -42,6 +42,7 @@ DO UPDATE SET
     new_user             = EXCLUDED.new_user,
     lma                  = EXCLUDED.lma,
     allow_refresh        = EXCLUDED.allow_refresh,
+    updated_at           = NOW(),
 
     -- Implementation shift login
     last_sign_in_at      = devices.current_sign_in_at,

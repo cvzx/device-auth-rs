@@ -2,7 +2,11 @@ FROM rust:1.88 AS builder
 
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
+COPY .sqlx .sqlx
 COPY src ./src
+
+# NON-PROD MOD ONLY
+ENV SQLX_OFFLINE=true
 
 RUN cargo build --release
 

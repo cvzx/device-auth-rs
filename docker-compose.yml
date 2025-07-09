@@ -5,17 +5,25 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     environment:
-      - RUST_LOG=info
+      - RUST_LOG=error
       - HOST=0.0.0.0
       - PORT=3000
+      - DATABASE_URL=postgres://atenea:atenea@db:5432/atenea_development
+      # - DATABASE_URL=postgres://atenea:atenea@172.17.0.1:5435/atenea_development
+      - REDIS_URL=redis://redis:6379
     depends_on:
       - db
+
   db:
     # Check what version pg on prod
     image: postgres:15.2
     ports:
-      - 5435:5432
+      - 5432:5432
     # psql logs
     # command: postgres -c log_statement=all -c log_min_duration_statement=0
     environment:
@@ -24,6 +32,7 @@ services:
       POSTGRES_DB: atenea_development
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
   redis:
     image: redis:latest
     ports:

@@ -48,19 +48,20 @@ pub async fn insert(
 
 pub async fn delete(
     conn: impl PgExecutor<'_>,
-    device_id: i64,
     token: &str,
-) -> DatabaseResult<bool> {
+) -> DatabaseResult<Option<(i64, String)>> {
     let result = sqlx::query!(
         r#"
         DELETE FROM refresh_tokens
-        WHERE device_id = $1 AND token = $2;
+        WHERE token = $1
+        RETURNING
+            device_id,
+            jti
         "#,
-        device_id,
         token,
     )
-    .execute(conn)
+    .fetch_optional(conn)
     .await?;
 
-    Ok(result.rows_affected() > 0)
+    Ok(result.map(|row| (row.device_id, row.jti)))
 }

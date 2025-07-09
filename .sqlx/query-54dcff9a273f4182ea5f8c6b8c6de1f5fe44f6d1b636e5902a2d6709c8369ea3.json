@@ -11,12 +11,12 @@
       {
         "ordinal": 1,
         "name": "token",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 2,
         "name": "jti",
-        "type_info": "Varchar"
+        "type_info": "Text"
       },
       {
         "ordinal": 3,
@@ -41,8 +41,8 @@
     ],
     "parameters": {
       "Left": [
-        "Varchar",
-        "Varchar",
+        "Text",
+        "Text",
         "Timestamp",
         "Int8"
       ]

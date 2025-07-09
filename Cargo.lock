@@ -60,7 +60,6 @@ dependencies = [
  "hex",
  "jsonwebtoken",
  "rand 0.9.1",
- "redis 0.32.3",
  "serde",
  "sha2",
  "sqlx",
@@ -401,7 +400,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "667d186d69c8b4dd7f8cf1ac71bec88b312e1752f2d1a63028aa9ea124c3f191"
 dependencies = [
  "deadpool",
- "redis 0.31.0",
+ "redis",
 ]
 
 [[package]]
@@ -1526,22 +1525,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "redis"
-version = "0.32.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f0f6a8c53351d89a3869a703459995a0bcadcfa846002707fbc7e5cca235c4a"
-dependencies = [
- "combine",
- "itoa",
- "num-bigint",
- "percent-encoding",
- "ryu",
- "sha1_smol",
- "socket2",
- "url",
-]
-
-[[package]]
 name = "redox_syscall"
 version = "0.5.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1761,12 +1744,6 @@ dependencies = [
  "cpufeatures",
  "digest",
 ]
-
-[[package]]
-name = "sha1_smol"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
 
 [[package]]
 name = "sha2"
