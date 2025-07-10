@@ -4,6 +4,7 @@ use axum::{extract::Request, http::Response, Router};
 use axum_client_ip::ClientIpSource;
 use routes::{api_routes, private_routes};
 use sqlx::PgPool;
+use tokio::signal;
 use tower_http::trace::TraceLayer;
 use tracing::Span;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -46,7 +47,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest("/v1", api_routes())
         .nest("/_private", private_routes())
         .layer(ClientIpSource::RightmostXForwardedFor.into_extension())
-        // TODO: Current clients in prod do not forward read client IP
         .layer(ClientIpSource::ConnectInfo.into_extension())
         //.layer(
         //    TraceLayer::new_for_http()
@@ -64,7 +64,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await
     .unwrap();
     Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("Failed to install SIGINT handler");
+    };
+
+    let sigterm = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("Failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = sigterm => {},
+    }
 }
