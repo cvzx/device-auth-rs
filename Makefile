@@ -3,3 +3,32 @@ migrate:
 
 sqlx-prepare:
 	cargo sqlx prepare --database-url $(DATABASE_URL)
+
+test:
+	cargo test
+
+test-unit:
+	cargo test --lib
+
+test-integration:
+	cargo test --test '*'
+
+run:
+	cargo run
+
+check:
+	cargo check --all-targets
+
+db-reset:
+	sqlx database drop -y
+	sqlx database create
+	sqlx migrate run
+
+docker-run:
+	podman-compose up
+
+docker-run-db:
+	podman-compose up db -d
+
+docker-run-redis:
+	podman-compose up redis -d

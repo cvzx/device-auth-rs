@@ -1,3 +1,4 @@
+use deadpool_redis::{Config, Runtime};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::{env, time::Duration};
 
@@ -16,8 +17,6 @@ pub async fn create_pg_pool() -> DatabaseResult<PgPool> {
 }
 
 pub async fn create_redis_pool() -> DatabaseResult<deadpool_redis::Pool> {
-    use deadpool_redis::{Config, Runtime};
-
     let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
 
     Ok(Config::from_url(redis_url).create_pool(Some(Runtime::Tokio1))?)

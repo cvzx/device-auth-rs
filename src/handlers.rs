@@ -1,6 +1,6 @@
 use axum::{
-    extract::{Query, State},
-    http::StatusCode,
+    extract::{FromRequestParts, Query, State},
+    http::{request::Parts, StatusCode},
     Json,
 };
 use axum_client_ip::ClientIp;
@@ -133,11 +133,27 @@ pub async fn logout_handler(
 #[tracing::instrument(err)]
 pub async fn ping_handler(
     State(app_state): State<AppState>,
-    TypedHeader(access_token): TypedHeader<Authorization<Bearer>>,
+    AuthToken(access_token): AuthToken,
 ) -> Result<StatusCode, AppError> {
-    let access_token = access_token.token();
-
-    authenticate(app_state.redis_pool, access_token, true).await?;
+    authenticate(app_state.redis_pool, &access_token, true).await?;
 
     Ok(StatusCode::OK)
+}
+
+pub struct AuthToken(pub String);
+
+impl<S> FromRequestParts<S> for AuthToken
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let TypedHeader(Authorization(bearer)) =
+            TypedHeader::<Authorization<Bearer>>::from_request_parts(parts, state)
+                .await
+                .map_err(|_| AppError::MissingAccessToken)?;
+
+        Ok(AuthToken(bearer.token().to_string()))
+    }
 }

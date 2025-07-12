@@ -10,6 +10,9 @@ use crate::{db::DatabaseError, services::errors::ServiceError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
+    #[error("Access token is missing")]
+    MissingAccessToken,
+
     #[error("Refresh token is missing")]
     MissingRefreshToken,
 
@@ -42,13 +45,17 @@ impl IntoResponse for AppError {
         let (status, message) = match self {
             AppError::MissingRefreshToken => (StatusCode::BAD_REQUEST, self.to_string()),
 
+            AppError::MissingAccessToken => (StatusCode::UNAUTHORIZED, self.to_string()),
+
             AppError::ServiceError(ServiceError::AuthenticationError) => (
                 StatusCode::UNAUTHORIZED,
                 "Authentication failed".to_string(),
             ),
+
             AppError::ServiceError(ServiceError::InvalidToken(_)) => {
                 (StatusCode::UNAUTHORIZED, "Invalid token".to_string())
             }
+
             _ => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Internal server error".to_owned(),
