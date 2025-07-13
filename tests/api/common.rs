@@ -1,5 +1,9 @@
+use axum::body::Body;
+use axum::http::Response;
 use axum::Router;
 use deadpool_redis::{Config, Runtime};
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use sqlx::PgPool;
 use std::env;
 
@@ -35,4 +39,15 @@ pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String
         .expect("Error generating test access token");
 
     format!("Bearer {}", access_token.token)
+}
+
+pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("Failed to read response body");
+
+    serde_json::from_slice(&body_bytes).expect(&format!(
+        "Failed to deserialize response as {}",
+        std::any::type_name::<T>()
+    ))
 }

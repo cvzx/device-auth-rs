@@ -3,7 +3,7 @@ use axum::{body::Body, http::StatusCode};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-use crate::common::create_test_app;
+use crate::common::{create_test_app, deser_body};
 use atenea_rs::models::{CheckInRequest, DeviceParams, TokensResponse};
 
 #[sqlx::test]
@@ -70,11 +70,7 @@ async fn check_in_returns_200(pg_pool: PgPool) {
 
     assert_eq!(saved_refresh_token.device_id, saved_device.id,);
 
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    let response_tokens: TokensResponse = serde_json::from_slice(&body_bytes)
-        .expect("Failed to deserialize response into TokensResponse");
+    let response_tokens: TokensResponse = deser_body(response).await;
 
     assert!(!response_tokens.access_token.is_empty());
     assert_eq!(response_tokens.refresh_token, saved_refresh_token.token,);
