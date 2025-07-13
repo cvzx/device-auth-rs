@@ -8,6 +8,16 @@ pub use access_token::{AccessToken, AccessTokenClaims};
 pub use device::{Device, DeviceParams, DeviceResponse, NewDevice};
 pub use refresh_token::{NewRefreshToken, RefreshToken};
 
+#[derive(Debug, Deserialize, Serialize)]
+pub struct CheckInRequest {
+    pub device: DeviceParams,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct RefreshRequest {
+    pub refresh_token: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TokensResponse {
     pub access_token: String,

@@ -11,7 +11,7 @@ test-unit:
 	cargo test --lib
 
 test-integration:
-	cargo test --test '*'
+	DISABLE_TRACING=1 cargo test --test '*'
 
 run:
 	cargo run

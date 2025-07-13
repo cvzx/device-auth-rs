@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     errors::AppError,
-    models::{DeviceParams, DeviceResponse, NewDevice, TokensResponse},
+    models::{CheckInRequest, DeviceResponse, NewDevice, RefreshRequest, TokensResponse},
     services::{
         authenticate::authenticate, check_in::check_in, device::find_device,
         refresh::refresh_tokens, revoke::revoke_access_token,
@@ -30,11 +30,6 @@ pub static LONG_TTL: u64 = 31536000;
 pub static REFRESH_TOKEN_TTL: u64 = 604_800;
 //static BLACKLISTED_TOKEN_GRACEFUL: u64 = 60;
 pub static ISSUER: &'static str = "TEST_ISSUER";
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct CheckInRequest {
-    pub device: DeviceParams,
-}
 
 #[tracing::instrument(err)]
 pub async fn check_in_handler(
@@ -61,11 +56,6 @@ pub async fn device_handler(
     let device = find_device(app_state.pg_pool, &claims).await?;
 
     Ok(Json(DeviceResponse::from(device)))
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct RefreshRequest {
-    pub refresh_token: String,
 }
 
 #[tracing::instrument(err)]

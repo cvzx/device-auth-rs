@@ -6,6 +6,10 @@ use std::env;
 use atenea_rs::{app, AppState};
 use atenea_rs::{db::devices_repo, services::tokens};
 
+pub async fn create_test_app(pg_pool: PgPool) -> Router {
+    app(test_app_state(pg_pool)).await
+}
+
 pub fn test_app_state(pg_pool: PgPool) -> AppState {
     let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
     let redis_pool = Config::from_url(redis_url)
@@ -16,10 +20,6 @@ pub fn test_app_state(pg_pool: PgPool) -> AppState {
         pg_pool,
         redis_pool,
     }
-}
-
-pub async fn create_test_app(pg_pool: PgPool) -> Router {
-    app(test_app_state(pg_pool)).await
 }
 
 pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String {
