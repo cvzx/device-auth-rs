@@ -8,7 +8,7 @@ use atenea_rs::models::{CheckInRequest, DeviceParams, TokensResponse};
 
 #[sqlx::test]
 async fn check_in_returns_200(pg_pool: PgPool) {
-    let app = create_test_app(pg_pool.clone()).await;
+    let (app, app_state) = create_test_app(pg_pool.clone()).await;
 
     let check_in_request = CheckInRequest {
         device: DeviceParams {
@@ -50,7 +50,7 @@ async fn check_in_returns_200(pg_pool: PgPool) {
     assert_eq!(response.status(), StatusCode::OK);
 
     let saved_device = sqlx::query!("SELECT id, device_uuid, serial_number FROM devices")
-        .fetch_one(&pg_pool)
+        .fetch_one(&app_state.pg_pool)
         .await
         .expect("Failed to fetch saved device");
 
@@ -64,7 +64,7 @@ async fn check_in_returns_200(pg_pool: PgPool) {
     );
 
     let saved_refresh_token = sqlx::query!("SELECT device_id, token FROM refresh_tokens")
-        .fetch_one(&pg_pool)
+        .fetch_one(&app_state.pg_pool)
         .await
         .expect("Failed to fetch saved refresh token");
 

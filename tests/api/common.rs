@@ -1,17 +1,19 @@
+use atenea_rs::models::AccessToken;
 use axum::body::Body;
 use axum::http::Response;
 use axum::Router;
 use deadpool_redis::{Config, Runtime};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
 use sqlx::PgPool;
 use std::env;
 
 use atenea_rs::{app, AppState};
 use atenea_rs::{db::devices_repo, services::tokens};
 
-pub async fn create_test_app(pg_pool: PgPool) -> Router {
-    app(test_app_state(pg_pool)).await
+pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
+    let app_state = test_app_state(pg_pool);
+
+    (app(app_state.clone()).await, app_state)
 }
 
 pub fn test_app_state(pg_pool: PgPool) -> AppState {
@@ -27,6 +29,12 @@ pub fn test_app_state(pg_pool: PgPool) -> AppState {
 }
 
 pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String {
+    let access_token = create_test_access_token(conn, device_uuid).await;
+
+    format!("Bearer {}", access_token.token)
+}
+
+pub async fn create_test_access_token(conn: &PgPool, device_uuid: &str) -> AccessToken {
     let mut conn = conn.acquire().await.expect("Failed to acquire connection");
 
     let device = devices_repo::find_by_device_uuid(&mut *conn, device_uuid)
@@ -38,7 +46,7 @@ pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String
         .await
         .expect("Error generating test access token");
 
-    format!("Bearer {}", access_token.token)
+    access_token
 }
 
 pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {

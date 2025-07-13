@@ -8,13 +8,14 @@ use atenea_rs::models::DeviceResponse;
 
 #[sqlx::test(fixtures("devices"))]
 async fn device_returns_200(pg_pool: PgPool) {
+    let (app, app_state) = create_test_app(pg_pool.clone()).await;
+
     let device = sqlx::query!("SELECT id, device_uuid, serial_number FROM devices")
-        .fetch_one(&pg_pool)
+        .fetch_one(&app_state.pg_pool)
         .await
         .expect("Failed to fetch saved device");
 
-    let auth_header = create_test_auth_header(&pg_pool, &device.device_uuid).await;
-    let app = create_test_app(pg_pool.clone()).await;
+    let auth_header = create_test_auth_header(&app_state.pg_pool, &device.device_uuid).await;
 
     let response = app
         .oneshot(
@@ -40,7 +41,7 @@ async fn device_returns_200(pg_pool: PgPool) {
 
 #[sqlx::test(fixtures("devices"))]
 async fn device_returns_401_for_invalid_auth_token(pg_pool: PgPool) {
-    let app = create_test_app(pg_pool.clone()).await;
+    let (app, _) = create_test_app(pg_pool.clone()).await;
 
     let response = app
         .oneshot(
@@ -63,17 +64,18 @@ async fn device_returns_401_for_invalid_auth_token(pg_pool: PgPool) {
 // It should be removed after all tokens have been migrated.
 #[sqlx::test(fixtures("devices"))]
 async fn device_returns_200_and_create_default_device(pg_pool: PgPool) {
+    let (app, app_state) = create_test_app(pg_pool.clone()).await;
+
     let device = sqlx::query!("SELECT id, device_uuid, serial_number FROM devices")
-        .fetch_one(&pg_pool)
+        .fetch_one(&app_state.pg_pool)
         .await
         .expect("Failed to fetch saved device");
 
     let device_uuid = device.device_uuid;
-    let auth_header = create_test_auth_header(&pg_pool, &device_uuid).await;
-    let app = create_test_app(pg_pool.clone()).await;
+    let auth_header = create_test_auth_header(&app_state.pg_pool, &device_uuid).await;
 
     sqlx::query!("TRUNCATE devices CASCADE")
-        .execute(&pg_pool)
+        .execute(&app_state.pg_pool)
         .await
         .expect("Failed to truncate devices");
 
