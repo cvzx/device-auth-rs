@@ -30,8 +30,10 @@ async fn private_ping_returns_200(pg_pool: PgPool) {
 
 #[sqlx::test(fixtures("devices"))]
 async fn public_ping_returns_200(pg_pool: PgPool) {
-    let auth_header = create_test_auth_header(&pg_pool, "fixture-550e8400-e29b-41d4-a716").await;
-    let (app, _) = create_test_app(pg_pool).await;
+    let (app, app_state) = create_test_app(pg_pool).await;
+
+    let auth_header =
+        create_test_auth_header(&app_state.pg_pool, "fixture-550e8400-e29b-41d4-a716").await;
 
     let response = app
         .oneshot(
