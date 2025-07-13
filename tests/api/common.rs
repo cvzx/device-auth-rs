@@ -1,4 +1,4 @@
-use atenea_rs::models::AccessToken;
+use atenea_rs::models::{AccessToken, RefreshToken};
 use axum::body::Body;
 use axum::http::Response;
 use axum::Router;
@@ -29,12 +29,15 @@ pub fn test_app_state(pg_pool: PgPool) -> AppState {
 }
 
 pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String {
-    let access_token = create_test_access_token(conn, device_uuid).await;
+    let (AccessToken { token, .. }, _) = create_test_token_pair(conn, device_uuid).await;
 
-    format!("Bearer {}", access_token.token)
+    format!("Bearer {}", token)
 }
 
-pub async fn create_test_access_token(conn: &PgPool, device_uuid: &str) -> AccessToken {
+pub async fn create_test_token_pair(
+    conn: &PgPool,
+    device_uuid: &str,
+) -> (AccessToken, RefreshToken) {
     let mut conn = conn.acquire().await.expect("Failed to acquire connection");
 
     let device = devices_repo::find_by_device_uuid(&mut *conn, device_uuid)
@@ -42,11 +45,9 @@ pub async fn create_test_access_token(conn: &PgPool, device_uuid: &str) -> Acces
         .expect("Error fetching test device by uuid")
         .expect("Couldn't find test device");
 
-    let (access_token, _) = tokens::build_token_pair(&mut *conn, device)
+    tokens::build_token_pair(&mut *conn, device)
         .await
-        .expect("Error generating test access token");
-
-    access_token
+        .expect("Error generating test access token")
 }
 
 pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {

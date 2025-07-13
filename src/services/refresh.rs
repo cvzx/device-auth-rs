@@ -19,7 +19,7 @@ pub async fn refresh_tokens(
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let mut tx = pg_conn.begin().await?;
 
-    let (device_id, jti) = refresh_tokens::delete(&mut *tx, refresh_token)
+    let (device_id, jti) = refresh_tokens::delete_by_token(&mut *tx, refresh_token)
         .await?
         .ok_or(ServiceError::InvalidRefreshToken)?;
 

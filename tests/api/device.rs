@@ -1,4 +1,4 @@
-use axum::http::{Request, Response};
+use axum::http::Request;
 use axum::{body::Body, http::StatusCode};
 use sqlx::PgPool;
 use tower::ServiceExt;

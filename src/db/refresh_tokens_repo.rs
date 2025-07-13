@@ -46,7 +46,7 @@ pub async fn insert(
     Ok(refresh_token)
 }
 
-pub async fn delete(
+pub async fn delete_by_token(
     conn: impl PgExecutor<'_>,
     token: &str,
 ) -> DatabaseResult<Option<(i64, String)>> {

@@ -1,5 +1,7 @@
-use axum::http::{Request, Response};
-use axum::{body::Body, http::StatusCode};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -40,7 +42,7 @@ async fn check_in_returns_200(pg_pool: PgPool) {
                 .method("POST")
                 .uri("/v1/check_in")
                 .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
+                .header("x-forwarded-for", "8.8.8.8")
                 .body(Body::from(json_body))
                 .unwrap(),
         )
@@ -49,10 +51,11 @@ async fn check_in_returns_200(pg_pool: PgPool) {
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let saved_device = sqlx::query!("SELECT id, device_uuid, serial_number FROM devices")
-        .fetch_one(&app_state.pg_pool)
-        .await
-        .expect("Failed to fetch saved device");
+    let saved_device =
+        sqlx::query!("SELECT id, device_uuid, serial_number, current_sign_in_ip FROM devices")
+            .fetch_one(&app_state.pg_pool)
+            .await
+            .expect("Failed to fetch saved device");
 
     assert_eq!(
         saved_device.device_uuid,
@@ -62,6 +65,7 @@ async fn check_in_returns_200(pg_pool: PgPool) {
         saved_device.serial_number,
         check_in_request.device.serial_number
     );
+    assert_eq!(saved_device.current_sign_in_ip, Some("8.8.8.8".to_string()));
 
     let saved_refresh_token = sqlx::query!("SELECT device_id, token FROM refresh_tokens")
         .fetch_one(&app_state.pg_pool)

@@ -1,10 +1,12 @@
-use axum::http::{Request, Response};
-use axum::{body::Body, http::StatusCode};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use deadpool_redis::redis::AsyncCommands;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-use crate::common::{create_test_access_token, create_test_app, create_test_auth_header};
+use crate::common::{create_test_app, create_test_auth_header, create_test_token_pair};
 
 #[sqlx::test]
 async fn private_ping_returns_200(pg_pool: PgPool) {
@@ -113,8 +115,8 @@ async fn public_ping_returns_401_for_missing_auth_token(pg_pool: PgPool) {
 #[sqlx::test(fixtures("devices"))]
 async fn public_ping_returns_401_for_blacklisted_auth_token(pg_pool: PgPool) {
     let (app, app_state) = create_test_app(pg_pool).await;
-    let access_token =
-        create_test_access_token(&app_state.pg_pool, "fixture-550e8400-e29b-41d4-a716").await;
+    let (access_token, _) =
+        create_test_token_pair(&app_state.pg_pool, "fixture-550e8400-e29b-41d4-a716").await;
 
     let key = format!("blacklist:jti:{}", &access_token.jti);
     let _: () = app_state
