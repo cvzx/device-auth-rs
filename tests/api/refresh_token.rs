@@ -1,71 +1,95 @@
-use axum::{
-    body::Body,
-    http::{Request, StatusCode},
-};
-use deadpool_redis::redis::AsyncCommands;
+use axum::{body::Body, http::StatusCode, Router};
 use sqlx::PgPool;
-use tower::ServiceExt;
 
-use crate::common::{create_test_app, create_test_token_pair, deser_body};
+use crate::common::{
+    create_test_app, create_test_token_pair, deser_body, fetch_saved_device,
+    make_post_refresh_tokens_request, make_public_ping_request,
+};
+
 use atenea_rs::models::{RefreshRequest, TokensResponse};
 
-#[sqlx::test(fixtures("devices"))]
-async fn post_refresh_token_returns_200(pg_pool: PgPool) {
+struct RefreshTestSetup {
+    pub app: Router,
+    pub old_access_token: String,
+    pub old_refresh_token: String,
+}
+
+async fn setup_for_refresh_test(pg_pool: PgPool) -> RefreshTestSetup {
     let (app, app_state) = create_test_app(pg_pool.clone()).await;
-
-    let device = sqlx::query!("SELECT id, device_uuid FROM devices")
-        .fetch_one(&app_state.pg_pool)
-        .await
-        .expect("Failed to fetch saved device");
-
+    let device = fetch_saved_device(&app_state.pg_pool).await;
     let (access_token, refresh_token) =
         create_test_token_pair(&app_state.pg_pool, &device.device_uuid).await;
-    let refresh_token_request = RefreshRequest {
-        refresh_token: refresh_token.token.clone(),
-    };
 
-    let json_body = serde_json::to_string(&refresh_token_request).unwrap();
-    let auth_header = format!("Bearer {}", access_token.token);
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/refresh_token")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "8.8.8.8")
-                .header("Authorization", auth_header)
-                .body(Body::from(json_body))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    RefreshTestSetup {
+        app,
+        old_access_token: access_token.token,
+        old_refresh_token: refresh_token.token,
+    }
+}
+
+#[sqlx::test(fixtures("devices"))]
+async fn post_refresh_succeeds_and_return_new_tokens(pg_pool: PgPool) {
+    let setup = setup_for_refresh_test(pg_pool).await;
+
+    // Refresh request with same refresh token should success and return new tokens
+    let request = RefreshRequest {
+        refresh_token: setup.old_refresh_token,
+    };
+    let json_body = serde_json::to_string(&request).unwrap();
+    let auth_header = format!("Bearer {}", setup.old_access_token);
+    let response =
+        make_post_refresh_tokens_request(setup.app, &auth_header, Body::from(json_body)).await;
 
     assert_eq!(response.status(), StatusCode::OK);
+    let new_tokens: TokensResponse = deser_body(response).await;
+    assert!(!new_tokens.access_token.is_empty());
+    assert!(!new_tokens.refresh_token.is_empty());
+    assert_eq!(new_tokens.token_type, "Bearer");
+}
 
-    // Access token from request header should be blacklisted
-    let key = format!("blacklist:jti:{}", &access_token.jti);
-    let blacklisted_access_token: String = app_state
-        .redis_pool
-        .get()
-        .await
-        .expect("Failed acquire connection to Redis")
-        .get(key)
-        .await
-        .expect("Failed fetch key from Redis");
+#[sqlx::test(fixtures("devices"))]
+async fn post_refresh_revokes_old_access_token(pg_pool: PgPool) {
+    let setup = setup_for_refresh_test(pg_pool).await;
 
-    assert_eq!(blacklisted_access_token, access_token.jti);
+    // Refresh request with same refresh token should success and return new tokens
+    let request = RefreshRequest {
+        refresh_token: setup.old_refresh_token.clone(),
+    };
+    let json_body = serde_json::to_string(&request).unwrap();
+    let auth_header = format!("Bearer {}", setup.old_access_token);
+    let _ =
+        make_post_refresh_tokens_request(setup.app.clone(), &auth_header, Body::from(json_body))
+            .await;
 
-    let saved_new_refresh_token = sqlx::query!(
-        "SELECT token FROM refresh_tokens WHERE device_id = $1",
-        device.id
-    )
-    .fetch_one(&app_state.pg_pool)
-    .await
-    .expect("Failed to fetch saved refresh token");
+    // Request to public ping with old access token should fail
+    let auth_header = format!("Bearer {}", setup.old_access_token);
+    let response = make_public_ping_request(setup.app, &auth_header).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
 
-    let response_tokens: TokensResponse = deser_body(response).await;
+#[sqlx::test(fixtures("devices"))]
+async fn post_refresh_revokes_old_refresh_token(pg_pool: PgPool) {
+    let setup = setup_for_refresh_test(pg_pool).await;
 
-    assert!(!response_tokens.access_token.is_empty());
-    assert_eq!(response_tokens.refresh_token, saved_new_refresh_token.token);
-    assert_eq!(response_tokens.token_type, "Bearer");
+    // First refresh request with same refresh token should success and return new tokens
+    let request = RefreshRequest {
+        refresh_token: setup.old_refresh_token.clone(),
+    };
+    let json_body = serde_json::to_string(&request).unwrap();
+    let auth_header = format!("Bearer {}", setup.old_access_token);
+    let response =
+        make_post_refresh_tokens_request(setup.app.clone(), &auth_header, Body::from(json_body))
+            .await;
+    let new_tokens: TokensResponse = deser_body(response).await;
+
+    // Second refresh request with same refresh token should fail
+    let request = RefreshRequest {
+        refresh_token: setup.old_refresh_token,
+    };
+    let json_body = serde_json::to_string(&request).unwrap();
+    let auth_header = format!("Bearer {}", new_tokens.access_token);
+    let response =
+        make_post_refresh_tokens_request(setup.app, &auth_header, Body::from(json_body)).await;
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }

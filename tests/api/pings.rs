@@ -6,6 +6,7 @@ use deadpool_redis::redis::AsyncCommands;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+use crate::common::make_public_ping_request;
 use crate::common::{create_test_app, create_test_auth_header, create_test_token_pair};
 
 #[sqlx::test]
@@ -34,21 +35,7 @@ async fn public_ping_returns_200(pg_pool: PgPool) {
 
     let auth_header =
         create_test_auth_header(&app_state.pg_pool, "fixture-550e8400-e29b-41d4-a716").await;
-
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("GET")
-                .uri("/v1/ping")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
-                .header("Authorization", auth_header)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
+    let response = make_public_ping_request(app, &auth_header).await;
     assert_eq!(response.status(), StatusCode::OK);
 }
 
@@ -56,20 +43,7 @@ async fn public_ping_returns_200(pg_pool: PgPool) {
 async fn public_ping_returns_401_for_malformed_auth_token(pg_pool: PgPool) {
     let (app, _) = create_test_app(pg_pool).await;
 
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("GET")
-                .uri("/v1/ping")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
-                .header("Authorization", "malformed token")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
+    let response = make_public_ping_request(app, "malformed token").await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -77,20 +51,7 @@ async fn public_ping_returns_401_for_malformed_auth_token(pg_pool: PgPool) {
 async fn public_ping_returns_401_for_invalid_auth_token(pg_pool: PgPool) {
     let (app, _) = create_test_app(pg_pool).await;
 
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("GET")
-                .uri("/v1/ping")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
-                .header("Authorization", "Bearer invalid-token")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
+    let response = make_public_ping_request(app, "Bearer invalid-token").await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -132,19 +93,6 @@ async fn public_ping_returns_401_for_blacklisted_auth_token(pg_pool: PgPool) {
 
     let auth_header = format!("Bearer {}", access_token.token);
 
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("GET")
-                .uri("/v1/ping")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
-                .header("Authorization", auth_header)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
+    let response = make_public_ping_request(app, &auth_header).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }

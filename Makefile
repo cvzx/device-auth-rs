@@ -27,6 +27,9 @@ db-reset:
 docker-run:
 	podman-compose up
 
+docker-run-deamon:
+	podman-compose up -d
+
 docker-run-db:
 	podman-compose up db -d
 

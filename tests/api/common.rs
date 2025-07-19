@@ -1,12 +1,17 @@
-use atenea_rs::models::{AccessToken, RefreshToken};
-use axum::body::Body;
-use axum::http::Response;
-use axum::Router;
+use axum::{
+    body::Body,
+    extract::Query,
+    http::{Request, Response},
+    Router,
+};
+use chrono::{DateTime, Utc};
 use deadpool_redis::{Config, Runtime};
 use serde::de::DeserializeOwned;
 use sqlx::PgPool;
 use std::env;
+use tower::ServiceExt;
 
+use atenea_rs::models::{AccessToken, Device, RefreshToken};
 use atenea_rs::{app, AppState};
 use atenea_rs::{db::devices_repo, services::tokens};
 
@@ -59,4 +64,156 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
         "Failed to deserialize response as {}",
         std::any::type_name::<T>()
     ))
+}
+
+pub async fn make_check_in_request(router: Router, body: Body) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/check_in")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "8.8.8.8")
+                .body(body)
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn make_device_request(router: Router, auth_header: &str) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/device")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "127.0.0.1")
+                .header("Authorization", auth_header)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn make_logout_request(router: Router, auth_header: &str) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/v1/logout")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "127.0.0.1")
+                .header("Authorization", auth_header)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn make_public_ping_request(router: Router, auth_header: &str) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/v1/ping")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "127.0.0.1")
+                .header("Authorization", auth_header)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn make_post_refresh_tokens_request(
+    router: Router,
+    auth_header: &str,
+    body: Body,
+) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/refresh_token")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "8.8.8.8")
+                .header("Authorization", auth_header)
+                .body(body)
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn make_get_refresh_tokens_request(
+    router: Router,
+    auth_header: &str,
+    query: Query<RefreshToken>,
+) -> Response<Body> {
+    router
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri(format!("/v1/refresh_token?refresh_token={auth_header}"))
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", "8.8.8.8")
+                .header("Authorization", auth_header)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+pub async fn fetch_saved_device(pg_pool: &PgPool) -> Device {
+    sqlx::query_as!(
+        Device,
+        r#"
+        SELECT
+            id, brand, brand_model, device_uuid, serial_number, ethernet_mac_address, wifi_mac_address,
+            device_id, consumer_id, country_code, firmware, ifa, ifa_type, iab_tc, consent_string,
+
+            -- Can be simplified to * if we change these columns to not null
+            new_user            as "new_user!",
+            lma                 as "lma!",
+            allow_refresh       as "allow_refresh!",
+            current_sign_in_ip, last_sign_in_ip,
+
+            -- Can be simplified to * if we change timestamp columns to timestampz
+            current_sign_in_at  AT TIME ZONE 'UTC' as "current_sign_in_at: DateTime<Utc>",
+            last_sign_in_at     AT TIME ZONE 'UTC' as "last_sign_in_at: DateTime<Utc>",
+            created_at          AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
+            updated_at          AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
+        FROM devices
+        "#,
+    )
+    .fetch_optional(pg_pool)
+    .await
+    .expect("Failed to fetch saved device")
+    .expect("Saved device not found")
+}
+
+pub async fn fetch_refresh_token(pg_pool: &PgPool) -> RefreshToken {
+    sqlx::query_as!(
+        RefreshToken,
+        r#"
+        SELECT
+            id,
+            token,
+            jti,
+            device_id,
+            exp             AT TIME ZONE 'UTC' as "exp!: DateTime<Utc>",
+            created_at      AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
+            updated_at      AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
+        FROM refresh_tokens
+        "#,
+    )
+    .fetch_optional(pg_pool)
+    .await
+    .expect("Failed to fetch saved device")
+    .expect("Saved refresh token not found")
 }

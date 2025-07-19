@@ -1,9 +1,7 @@
-use axum::http::{Request, Response};
-use axum::Router;
-use axum::{body::Body, http::StatusCode};
+use axum::http::StatusCode;
 use sqlx::PgPool;
-use tower::ServiceExt;
 
+use crate::common::make_logout_request;
 use crate::common::{create_test_app, create_test_auth_header};
 
 const TEST_DEVICE_UUID: &str = "fixture-550e8400-e29b-41d4-a716";
@@ -20,20 +18,4 @@ async fn logout_returns_204(pg_pool: PgPool) {
     // Second logout with same token should fail
     let response = make_logout_request(app.clone(), &auth_header).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-}
-
-async fn make_logout_request(router: Router, auth_header: &str) -> Response<Body> {
-    router
-        .oneshot(
-            Request::builder()
-                .method("DELETE")
-                .uri("/v1/logout")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "127.0.0.1")
-                .header("Authorization", auth_header)
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap()
 }
