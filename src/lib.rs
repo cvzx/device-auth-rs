@@ -2,7 +2,7 @@ use axum::Router;
 use axum_client_ip::ClientIpSource;
 use routes::{api_routes, private_routes};
 use sqlx::PgPool;
-use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
+use tower_http::trace::{DefaultMakeSpan, DefaultOnFailure, DefaultOnResponse, TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 pub mod db;
@@ -31,7 +31,8 @@ pub async fn app(app_state: AppState) -> Router {
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(tracing::Level::INFO))
-                .on_response(DefaultOnResponse::new().level(tracing::Level::INFO)),
+                .on_response(DefaultOnResponse::new().level(tracing::Level::INFO))
+                .on_failure(DefaultOnFailure::new().level(tracing::Level::ERROR)),
         )
         .with_state(app_state)
 }
@@ -46,10 +47,14 @@ fn init_tracing() {
         tracing_subscriber::registry()
             .with(
                 tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                    format!("{}=debug,tower_http=debug", env!("CARGO_CRATE_NAME")).into()
+                    format!(
+                        "{}=info,tower_http=info,sqlx=warn",
+                        env!("CARGO_CRATE_NAME")
+                    )
+                    .into()
                 }),
             )
-            .with(tracing_subscriber::fmt::layer())
+            .with(tracing_subscriber::fmt::layer().compact())
             .init();
     })
 }

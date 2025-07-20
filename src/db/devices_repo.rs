@@ -2,8 +2,7 @@ use super::DatabaseResult;
 use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 
-// TODO: reimport to short path
-use crate::models::device::{Device, NewDevice};
+use crate::models::{Device, NewDevice};
 
 pub async fn find_by_id(conn: impl PgExecutor<'_>, id: i64) -> DatabaseResult<Option<Device>> {
     let device = sqlx::query_as!(

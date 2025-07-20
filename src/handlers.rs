@@ -27,12 +27,6 @@ use crate::{
     AppState,
 };
 
-// 7 days
-pub static REFRESH_TOKEN_TTL: u64 = 604_800;
-//static BLACKLISTED_TOKEN_GRACEFUL: u64 = 60;
-pub static ISSUER: &'static str = "TEST_ISSUER";
-
-#[tracing::instrument(err)]
 pub async fn check_in_handler(
     State(app_state): State<AppState>,
     ClientIp(remote_ip): ClientIp,
@@ -40,13 +34,11 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let tokens = check_in(app_state.pg_pool, new_device).await?;
+    let tokens = check_in(app_state.pg_pool, app_state.redis_pool, new_device).await?;
 
     Ok(Json(TokensResponse::new(tokens)))
 }
 
-#[axum::debug_handler]
-#[tracing::instrument(err)]
 pub async fn device_handler(
     State(app_state): State<AppState>,
     claims: AccessTokenClaims,
@@ -56,7 +48,6 @@ pub async fn device_handler(
     Ok(Json(DeviceResponse::from(device)))
 }
 
-#[tracing::instrument(err)]
 pub async fn refresh_token_post_handler(
     State(app_state): State<AppState>,
     AllowExpiredToken(claims): AllowExpiredToken,
@@ -79,7 +70,6 @@ pub async fn refresh_token_post_handler(
     Ok(Json(TokensResponse::new(new_tokens)))
 }
 
-#[tracing::instrument(err)]
 pub async fn refresh_token_get_handler(
     State(app_state): State<AppState>,
     AllowExpiredToken(claims): AllowExpiredToken,
@@ -102,7 +92,7 @@ pub async fn refresh_token_get_handler(
     Ok(Json(TokensResponse::new(new_tokens)))
 }
 
-#[tracing::instrument(err)]
+//#[tracing::instrument(err)]
 pub async fn logout_handler(
     State(app_state): State<AppState>,
     claims: AccessTokenClaims,
@@ -112,7 +102,7 @@ pub async fn logout_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[tracing::instrument(err)]
+//#[tracing::instrument(err)]
 pub async fn ping_handler(
     State(app_state): State<AppState>,
     _claims: AccessTokenClaims,

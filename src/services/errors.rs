@@ -32,4 +32,10 @@ pub enum ServiceError {
 
     #[error("Device with id: {0} not found")]
     DeviceNotFound(i64),
+
+    #[error("Encoding to bincode failed")]
+    BincodeEncodingError(#[from] bincode::error::EncodeError),
+
+    #[error("Decoding from bincode failed")]
+    BincodeDecodingError(#[from] bincode::error::DecodeError),
 }
