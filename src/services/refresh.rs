@@ -2,11 +2,10 @@ use sqlx::PgPool;
 
 use crate::{
     db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens},
-    models::{AccessToken, RefreshToken},
+    models::{AccessToken, AccessTokenClaims, RefreshToken},
 };
 
 use super::{
-    authenticate::authenticate,
     errors::{ServiceError, ServiceResult},
     revoke, tokens,
 };
@@ -14,7 +13,7 @@ use super::{
 pub async fn refresh_tokens(
     pg_conn: PgPool,
     redis_conn: deadpool_redis::Pool,
-    access_token: &str,
+    claims: AccessTokenClaims,
     refresh_token: &str,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let mut tx = pg_conn.begin().await?;
@@ -25,7 +24,7 @@ pub async fn refresh_tokens(
 
     // Unsafe check access_token, signature not verified
     // this is not safe, but this how it was implemented in original code
-    let claims = authenticate(redis_conn.clone(), access_token, false).await?;
+    //let claims = authenticate(redis_conn.clone(), access_token, false).await?;
 
     if jti != claims.jti {
         return Err(ServiceError::TokenMismatch);

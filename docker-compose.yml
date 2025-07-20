@@ -16,6 +16,11 @@ services:
       - DATABASE_URL=postgres://atenea:atenea@db:5432/atenea_development
       # - DATABASE_URL=postgres://atenea:atenea@172.17.0.1:5435/atenea_development
       - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=my-secret-key
+      - ISSUER=TEST_ISSUER
+      - JWT_TTL=250
+      - JWT_LONG_TTL=31536000
+      - REFRESH_TOKEN_TTL=604800
     depends_on:
       - db
       - redis

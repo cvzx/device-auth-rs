@@ -38,8 +38,6 @@ pub struct AccessTokenClaims {
     pub iab_tc: Option<String>,
     pub new_user: bool,
     pub consent_string: Option<String>,
-
-    // JWT required claims
     pub jti: String,
     pub iss: Option<String>,
     pub iat: u64,
