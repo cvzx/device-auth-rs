@@ -3,6 +3,7 @@ use sqlx::PgPool;
 
 use crate::{
     db::devices_repo as devices,
+    db::refresh_tokens_repo as refresh_tokens,
     models::{AccessToken, Device, NewDevice, RefreshToken},
 };
 
@@ -16,6 +17,10 @@ pub async fn check_in(
     let mut tx = pg_conn.begin().await?;
 
     let device = devices::upsert_device(&mut *tx, new_device).await?;
+
+    // delete existing tokens for this device
+    refresh_tokens::delete_by_device(&mut *tx, device.id).await?;
+
     // TODO: better move out from transaction imo
     set_device_in_redis(&redis_conn, &device).await?;
     let (access_token, refresh_token) = tokens::build_token_pair(&mut *tx, device).await?;
@@ -34,7 +39,7 @@ pub async fn set_device_in_redis(
     let key = format!("devices:id:{}", device.id);
     let encoded = bincode::serde::encode_to_vec(device, bincode::config::standard())?;
 
-    let _: () = conn.set_ex(key, encoded, 86400).await?;
+    let _: () = conn.set_ex(key, encoded, 3600).await?;
 
     Ok(())
 }

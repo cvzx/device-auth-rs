@@ -21,19 +21,21 @@ pub struct AppState {
 }
 
 pub async fn app(app_state: AppState) -> Router {
-    init_tracing();
+    //init_tracing();
 
     Router::new()
         .nest("/v1", api_routes())
         .nest("/_private", private_routes())
         .layer(ClientIpSource::RightmostXForwardedFor.into_extension())
         .layer(ClientIpSource::ConnectInfo.into_extension())
-        .layer(
-            TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(tracing::Level::INFO))
-                .on_response(DefaultOnResponse::new().level(tracing::Level::INFO))
-                .on_failure(DefaultOnFailure::new().level(tracing::Level::ERROR)),
-        )
+        //.layer(
+        //    TraceLayer::new_for_http()
+        //        //for load testing
+        //        //.on_failure(DefaultOnFailure::new().level(tracing::Level::ERROR)),
+        //    //.make_span_with(DefaultMakeSpan::new().level(tracing::Level::INFO))
+        //    //.on_response(DefaultOnResponse::new().level(tracing::Level::INFO))
+        //    //.on_failure(DefaultOnFailure::new().level(tracing::Level::ERROR)),
+        //)
         .with_state(app_state)
 }
 
@@ -48,7 +50,9 @@ fn init_tracing() {
             .with(
                 tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
                     format!(
-                        "{}=info,tower_http=info,sqlx=warn",
+                        //for load testing
+                        "{}=info,tower_http=error,sqlx=error",
+                        //"{}=info,tower_http=info,sqlx=warn",
                         env!("CARGO_CRATE_NAME")
                     )
                     .into()

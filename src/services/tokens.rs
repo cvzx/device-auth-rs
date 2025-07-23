@@ -1,12 +1,11 @@
 use sqlx::PgExecutor;
 
+use crate::utils::{secure_random_hex, sha256_random_hex};
 use crate::{
     db::refresh_tokens_repo as refresh_tokens,
     handlers::JWT_CONFIG,
     models::{AccessToken, AccessTokenClaims, Device, NewRefreshToken, RefreshToken},
 };
-
-use crate::utils;
 
 use super::errors::ServiceResult;
 
@@ -23,7 +22,7 @@ pub async fn build_token_pair(
 }
 
 fn build_access_token(device: Device) -> ServiceResult<AccessToken> {
-    let jti = utils::secure_random_hex(16);
+    let jti = secure_random_hex(16);
     let iss = JWT_CONFIG.issuer.clone();
     let iat = chrono::Utc::now().timestamp() as u64;
     let exp = iat
@@ -48,13 +47,11 @@ async fn build_refresh_token(
     access_token: &AccessToken,
     device_id: i64,
 ) -> ServiceResult<RefreshToken> {
-    let token = utils::sha256_random_hex(16);
-
     let new_refresh_token = NewRefreshToken {
-        token,
+        device_id,
         jti: access_token.jti.clone(),
         exp: access_token.iat + &JWT_CONFIG.refresh_token_ttl,
-        device_id,
+        token: sha256_random_hex(16),
     };
 
     let new_refresh_token = refresh_tokens::insert(conn, new_refresh_token).await?;

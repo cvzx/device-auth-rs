@@ -1,4 +1,4 @@
-use deadpool_redis::{Config, Runtime};
+use deadpool_redis::{Config, PoolConfig, Runtime};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::{env, time::Duration};
 
@@ -19,5 +19,15 @@ pub async fn create_pg_pool() -> DatabaseResult<PgPool> {
 pub async fn create_redis_pool() -> DatabaseResult<deadpool_redis::Pool> {
     let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
 
-    Ok(Config::from_url(redis_url).create_pool(Some(Runtime::Tokio1))?)
+    let mut config = Config::from_url(redis_url);
+    let mut pool_config = PoolConfig::default();
+
+    pool_config.max_size = 150;
+
+    pool_config.timeouts.wait = Some(Duration::from_secs(5));
+    pool_config.timeouts.create = Some(Duration::from_secs(5));
+
+    config.pool = Some(pool_config);
+
+    Ok(config.create_pool(Some(Runtime::Tokio1))?)
 }

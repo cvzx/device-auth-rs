@@ -65,3 +65,16 @@ pub async fn delete_by_token(
 
     Ok(result.map(|row| (row.device_id, row.jti)))
 }
+
+pub async fn delete_by_device(conn: impl PgExecutor<'_>, device_id: i64) -> DatabaseResult<()> {
+    sqlx::query!(
+        r#"
+        DELETE FROM refresh_tokens WHERE device_id = $1
+        "#,
+        device_id,
+    )
+    .execute(conn)
+    .await?;
+
+    Ok(())
+}

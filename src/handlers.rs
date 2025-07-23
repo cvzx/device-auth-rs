@@ -48,6 +48,7 @@ pub async fn device_handler(
     Ok(Json(DeviceResponse::from(device)))
 }
 
+//#[tracing::instrument(err, skip(app_state))]
 pub async fn refresh_token_post_handler(
     State(app_state): State<AppState>,
     AllowExpiredToken(claims): AllowExpiredToken,
