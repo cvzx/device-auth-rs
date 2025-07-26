@@ -1,8 +1,10 @@
 use std::net::SocketAddr;
 use tokio::signal;
 
+mod config;
 mod db;
 mod errors;
+mod extractors;
 mod handlers;
 mod models;
 mod routes;

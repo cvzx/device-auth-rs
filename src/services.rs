@@ -1,7 +1,12 @@
-pub mod authenticate;
-pub mod check_in;
-pub mod device;
+mod check_in;
+mod device;
+mod refresh;
+mod tokens;
+
 pub mod errors;
-pub mod refresh;
-pub mod revoke;
-pub mod tokens;
+
+pub use check_in::check_in;
+pub use device::find_device;
+pub use refresh::refresh_tokens;
+pub use tokens::build_token_pair;
+pub use tokens::revoke_access_token;

@@ -1,6 +1,7 @@
-use super::DatabaseResult;
 use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
+
+use super::DatabaseResult;
 
 use crate::models::{Device, NewDevice};
 

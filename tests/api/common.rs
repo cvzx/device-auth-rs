@@ -11,9 +11,10 @@ use sqlx::PgPool;
 use std::env;
 use tower::ServiceExt;
 
+use atenea_rs::db::devices_repo;
 use atenea_rs::models::{AccessToken, Device, RefreshToken};
+use atenea_rs::services::build_token_pair;
 use atenea_rs::{app, AppState};
-use atenea_rs::{db::devices_repo, services::tokens};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
     let app_state = test_app_state(pg_pool);
@@ -50,7 +51,7 @@ pub async fn create_test_token_pair(
         .expect("Error fetching test device by uuid")
         .expect("Couldn't find test device");
 
-    tokens::build_token_pair(&mut *conn, device)
+    build_token_pair(&mut *conn, device)
         .await
         .expect("Error generating test access token")
 }

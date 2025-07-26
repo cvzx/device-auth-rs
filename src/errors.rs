@@ -13,11 +13,8 @@ pub enum AuthError {
     #[error("Invalid token")]
     InvalidToken,
 
-    #[error("Database redis pool error: {0}")]
-    RedisPoolError(#[from] deadpool_redis::PoolError),
-
-    #[error("Database redis error: {0}")]
-    RedisError(#[from] RedisError),
+    #[error("Database error: {0}")]
+    DatabaseError(#[from] DatabaseError),
 }
 
 impl IntoResponse for AuthError {
