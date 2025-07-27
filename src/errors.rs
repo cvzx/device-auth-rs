@@ -10,8 +10,14 @@ use crate::{db::DatabaseError, services::errors::ServiceError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {
-    #[error("Invalid token")]
+    #[error("Access token is missing")]
+    MissingAccessToken,
+
+    #[error("Access token is invalid")]
     InvalidToken,
+
+    #[error("Access token is blacklisted")]
+    TokenBlacklisted,
 
     #[error("Database error: {0}")]
     DatabaseError(#[from] DatabaseError),
@@ -19,20 +25,14 @@ pub enum AuthError {
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        #[derive(Serialize)]
-        struct ErrorResponse {
-            message: String,
-        }
-
-        let (status, message) = match self {
-            AuthError::InvalidToken => (StatusCode::UNAUTHORIZED, self.to_string()),
-            _ => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Internal server error".to_owned(),
-            ),
+        let status = match self {
+            AuthError::MissingAccessToken => StatusCode::UNAUTHORIZED,
+            AuthError::InvalidToken => StatusCode::UNAUTHORIZED,
+            AuthError::TokenBlacklisted => StatusCode::UNAUTHORIZED,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
 
-        (status, Json(ErrorResponse { message })).into_response()
+        status.into_response()
     }
 }
 

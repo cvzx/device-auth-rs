@@ -55,7 +55,7 @@ async fn extract_token(parts: &mut Parts) -> Result<String, AuthError> {
     let TypedHeader(Authorization(bearer)) = parts
         .extract::<TypedHeader<Authorization<Bearer>>>()
         .await
-        .map_err(|_| AuthError::InvalidToken)?;
+        .map_err(|_| AuthError::MissingAccessToken)?;
 
     Ok(bearer.token().to_owned())
 }
@@ -72,7 +72,7 @@ async fn validate_token(
     let claims = token_data.claims;
 
     if access_tokens::is_token_blacklisted(conn, &claims.jti).await? {
-        return Err(AuthError::InvalidToken);
+        return Err(AuthError::TokenBlacklisted);
     }
 
     Ok(claims)

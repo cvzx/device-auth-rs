@@ -19,7 +19,7 @@ pub async fn fetch_by_id(
 
     let bytes_opt: Option<Vec<u8>> = conn.get(&key).await?;
     if let Some(bytes) = bytes_opt {
-        let (device, _): (Device, usize) = decode_from_slice(&bytes, standard())?;
+        let (device, _) = decode_from_slice(&bytes, standard())?;
 
         return Ok(Some(device));
     }
