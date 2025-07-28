@@ -6,7 +6,7 @@ use sqlx::FromRow;
 
 use super::access_token::AccessTokenClaims;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DeviceParams {
     pub brand: String,
     pub brand_model: String,

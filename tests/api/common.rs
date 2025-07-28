@@ -11,10 +11,10 @@ use sqlx::PgPool;
 use std::env;
 use tower::ServiceExt;
 
-use atenea_rs::db::devices_repo;
-use atenea_rs::models::{AccessToken, Device, RefreshToken};
+use atenea_rs::models::{AccessToken, CheckInRequest, Device, DeviceParams, RefreshToken};
 use atenea_rs::services::build_token_pair;
 use atenea_rs::{app, AppState};
+use atenea_rs::{db::devices_repo, models::RefreshRequest};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
     let app_state = test_app_state(pg_pool);
@@ -67,7 +67,10 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
     ))
 }
 
-pub async fn make_check_in_request(router: Router, body: Body) -> Response<Body> {
+pub async fn make_check_in_request(router: Router, device_params: DeviceParams) -> Response<Body> {
+    let request = CheckInRequest { device: device_params };
+    let json_body = serde_json::to_string(&request).unwrap();
+
     router
         .oneshot(
             Request::builder()
@@ -75,7 +78,7 @@ pub async fn make_check_in_request(router: Router, body: Body) -> Response<Body>
                 .uri("/v1/check_in")
                 .header("content-type", "application/json")
                 .header("x-forwarded-for", "8.8.8.8")
-                .body(body)
+                .body(Body::from(json_body))
                 .unwrap(),
         )
         .await
@@ -133,8 +136,11 @@ pub async fn make_public_ping_request(router: Router, auth_header: &str) -> Resp
 pub async fn make_post_refresh_tokens_request(
     router: Router,
     auth_header: &str,
-    body: Body,
+    refresh_token: String,
 ) -> Response<Body> {
+    let body_params = RefreshRequest { refresh_token };
+    let json_body_params = serde_json::to_string(&body_params).unwrap();
+
     router
         .oneshot(
             Request::builder()
@@ -143,7 +149,7 @@ pub async fn make_post_refresh_tokens_request(
                 .header("content-type", "application/json")
                 .header("x-forwarded-for", "8.8.8.8")
                 .header("Authorization", auth_header)
-                .body(body)
+                .body(Body::from(json_body_params))
                 .unwrap(),
         )
         .await
@@ -153,13 +159,13 @@ pub async fn make_post_refresh_tokens_request(
 pub async fn make_get_refresh_tokens_request(
     router: Router,
     auth_header: &str,
-    query: Query<RefreshToken>,
+    refresh_token: String,
 ) -> Response<Body> {
     router
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/v1/refresh_token?refresh_token={auth_header}"))
+                .uri(format!("/v1/refresh_token?refresh_token={refresh_token}"))
                 .header("content-type", "application/json")
                 .header("x-forwarded-for", "8.8.8.8")
                 .header("Authorization", auth_header)
@@ -217,4 +223,8 @@ pub async fn fetch_refresh_token(pg_pool: &PgPool) -> RefreshToken {
     .await
     .expect("Failed to fetch saved device")
     .expect("Saved refresh token not found")
+}
+
+pub fn build_auth_header(token: &str) -> String {
+    format!("Bearer {}", token)
 }
