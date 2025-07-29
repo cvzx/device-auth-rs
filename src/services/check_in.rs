@@ -7,7 +7,6 @@ use super::{errors::ServiceResult, tokens};
 
 pub async fn check_in(
     pg_conn: PgPool,
-    redis_conn: deadpool_redis::Pool,
     new_device: NewDevice,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let mut tx = pg_conn.begin().await?;

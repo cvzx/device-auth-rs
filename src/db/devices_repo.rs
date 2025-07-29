@@ -3,9 +3,9 @@ use sqlx::PgExecutor;
 
 use super::DatabaseResult;
 
-use crate::models::{Device, NewDevice};
+use crate::models::{device::DeviceId, Device, NewDevice};
 
-pub async fn find_by_id(conn: impl PgExecutor<'_>, id: i64) -> DatabaseResult<Option<Device>> {
+pub async fn find_by_id(conn: impl PgExecutor<'_>, id: DeviceId) -> DatabaseResult<Option<Device>> {
     let device = sqlx::query_as!(
         Device,
         r#"
@@ -25,7 +25,7 @@ pub async fn find_by_id(conn: impl PgExecutor<'_>, id: i64) -> DatabaseResult<Op
             created_at          AT TIME ZONE 'UTC' as "created_at!: DateTime<Utc>",
             updated_at          AT TIME ZONE 'UTC' as "updated_at!: DateTime<Utc>"
         FROM devices WHERE id = $1"#,
-        id
+        id.0
     )
     .fetch_optional(conn)
     .await?;

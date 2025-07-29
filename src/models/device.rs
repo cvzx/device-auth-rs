@@ -136,7 +136,7 @@ pub struct Device {
     pub current_sign_in_ip: Option<String>,
     pub last_sign_in_ip: Option<String>,
     //persistante fields
-    pub id: i64,
+    pub id: DeviceId,
     pub updated_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
 }
@@ -181,5 +181,20 @@ impl From<Device> for DeviceResponse {
             new_user: device.new_user,
             lma: device.lma,
         }
+    }
+}
+
+#[derive(sqlx::Type, Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+pub struct DeviceId(pub i64);
+
+impl From<i64> for DeviceId {
+    fn from(value: i64) -> Self {
+        Self(value)
+    }
+}
+
+impl std::fmt::Display for DeviceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
     }
 }

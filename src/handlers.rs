@@ -25,7 +25,7 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let tokens = services::check_in(app_state.pg_pool, app_state.redis_pool, new_device).await?;
+    let tokens = services::check_in(app_state.pg_pool, new_device).await?;
 
     Ok(Json(TokensResponse::new(tokens)))
 }

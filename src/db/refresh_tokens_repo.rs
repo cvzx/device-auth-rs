@@ -3,7 +3,10 @@ use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 
 // TODO: reimport to short path
-use crate::models::refresh_token::{NewRefreshToken, RefreshToken};
+use crate::models::{
+    device::DeviceId,
+    refresh_token::{NewRefreshToken, RefreshToken},
+};
 
 pub async fn insert(
     conn: impl PgExecutor<'_>,
@@ -38,7 +41,7 @@ pub async fn insert(
         token.token,
         token.jti,
         exp,
-        token.device_id,
+        token.device_id.0,
     )
     .fetch_one(conn)
     .await?;
@@ -49,7 +52,7 @@ pub async fn insert(
 pub async fn delete_by_token(
     conn: impl PgExecutor<'_>,
     token: &str,
-) -> DatabaseResult<Option<(i64, String)>> {
+) -> DatabaseResult<Option<(DeviceId, String)>> {
     let result = sqlx::query!(
         r#"
         DELETE FROM refresh_tokens
@@ -63,15 +66,18 @@ pub async fn delete_by_token(
     .fetch_optional(conn)
     .await?;
 
-    Ok(result.map(|row| (row.device_id, row.jti)))
+    Ok(result.map(|row| (DeviceId(row.device_id), row.jti)))
 }
 
-pub async fn delete_by_device(conn: impl PgExecutor<'_>, device_id: i64) -> DatabaseResult<()> {
+pub async fn delete_by_device(
+    conn: impl PgExecutor<'_>,
+    device_id: DeviceId,
+) -> DatabaseResult<()> {
     sqlx::query!(
         r#"
         DELETE FROM refresh_tokens WHERE device_id = $1
         "#,
-        device_id,
+        device_id.0,
     )
     .execute(conn)
     .await?;

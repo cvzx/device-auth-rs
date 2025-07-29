@@ -5,17 +5,17 @@ use sqlx::PgExecutor;
 
 use super::{devices_repo, DatabaseResult};
 
-use crate::models::Device;
+use crate::models::{device::DeviceId, Device};
 
 const DEVICE_CACHE_TTL: u64 = 3600;
 
 pub async fn fetch_by_id(
     pg_conn: impl PgExecutor<'_>,
     redis_conn: &deadpool_redis::Pool,
-    id: i64,
+    id: DeviceId,
 ) -> DatabaseResult<Option<Device>> {
     let mut conn = redis_conn.get().await?;
-    let key = format!("devices:id:{}", id);
+    let key = format!("devices:id:{}", id.0);
 
     let bytes_opt: Option<Vec<u8>> = conn.get(&key).await?;
     if let Some(bytes) = bytes_opt {

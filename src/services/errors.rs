@@ -1,6 +1,6 @@
 use deadpool_redis::redis::RedisError;
 
-use crate::db::DatabaseError;
+use crate::{db::DatabaseError, models::device::DeviceId};
 
 pub type ServiceResult<T> = Result<T, ServiceError>;
 
@@ -31,10 +31,5 @@ pub enum ServiceError {
     TokenMismatch,
 
     #[error("Device with id: {0} not found")]
-    DeviceNotFound(i64),
-    //#[error("Encoding to bincode failed")]
-    //BincodeEncodingError(#[from] bincode::error::EncodeError),
-    //
-    //#[error("Decoding from bincode failed")]
-    //BincodeDecodingError(#[from] bincode::error::DecodeError),
+    DeviceNotFound(DeviceId),
 }

@@ -4,6 +4,7 @@ use sqlx::PgExecutor;
 use crate::config::JWT_CONFIG;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::db::refresh_tokens_repo as refresh_tokens;
+use crate::models::device::DeviceId;
 use crate::models::{AccessToken, AccessTokenClaims, Device, NewRefreshToken, RefreshToken};
 use crate::utils::{secure_random_hex, sha256_random_hex};
 
@@ -52,7 +53,7 @@ fn build_access_token(device: Device) -> ServiceResult<AccessToken> {
 async fn build_refresh_token(
     conn: impl PgExecutor<'_>,
     access_token: &AccessToken,
-    device_id: i64,
+    device_id: DeviceId,
 ) -> ServiceResult<RefreshToken> {
     let new_refresh_token = NewRefreshToken {
         device_id,

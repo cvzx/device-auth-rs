@@ -1,4 +1,4 @@
-use axum::{body::Body, http::StatusCode, Router};
+use axum::{http::StatusCode, Router};
 use sqlx::PgPool;
 
 use crate::common::{
