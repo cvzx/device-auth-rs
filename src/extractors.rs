@@ -1,4 +1,11 @@
-use axum::{extract::FromRequestParts, http::request::Parts, RequestPartsExt};
+use std::collections::HashMap;
+
+use axum::{
+    body::Bytes,
+    extract::{FromRequestParts, Query},
+    http::request::Parts,
+    Json, RequestPartsExt,
+};
 use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
@@ -52,12 +59,32 @@ impl FromRequestParts<AppState> for ExpiredTokenAllowed {
 }
 
 async fn extract_token(parts: &mut Parts) -> Result<String, AuthError> {
+    match extract_token_from_header(parts).await {
+        Err(_) => extract_token_from_query_params(parts).await,
+        Ok(token) => Ok(token),
+    }
+}
+
+async fn extract_token_from_header(parts: &mut Parts) -> Result<String, AuthError> {
     let TypedHeader(Authorization(bearer)) = parts
         .extract::<TypedHeader<Authorization<Bearer>>>()
         .await
         .map_err(|_| AuthError::MissingAccessToken)?;
 
     Ok(bearer.token().to_owned())
+}
+
+async fn extract_token_from_query_params(parts: &mut Parts) -> Result<String, AuthError> {
+    let Query(mut params) = parts
+        .extract::<Query<HashMap<String, String>>>()
+        .await
+        .map_err(|_| AuthError::MissingAccessToken)?;
+
+    let token = params
+        .remove("access_token")
+        .ok_or_else(|| AuthError::MissingAccessToken)?;
+
+    Ok(token)
 }
 
 async fn validate_token(

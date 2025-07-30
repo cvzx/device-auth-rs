@@ -48,7 +48,7 @@ pub async fn refresh_token_post_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let refresh_token = &request_body.refresh_token;
 
-    if refresh_token.is_empty() {
+    if refresh_token.trim().is_empty() {
         return Err(AppError::MissingRefreshToken);
     }
 
