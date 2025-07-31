@@ -1,10 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 pub mod access_token;
+pub mod blacklisted_token;
 pub mod device;
 pub mod refresh_token;
 
 pub use access_token::{AccessToken, AccessTokenClaims};
+pub use blacklisted_token::{BlacklistedToken, NewBlacklistedToken};
 pub use device::{Device, DeviceParams, DeviceResponse, NewDevice};
 pub use refresh_token::{NewRefreshToken, RefreshToken};
 

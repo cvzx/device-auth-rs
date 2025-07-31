@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO blacklisted_tokens (\n            jti,\n            device_id,\n            exp,\n            effective_at,\n            created_at,\n            updated_at\n        )\n        VALUES ($1, $2, $3, $4, NOW(), NOW())\n        ON CONFLICT (jti) DO NOTHING\n        RETURNING\n            -- Can be simplified to * if we change timestamp columns to timestampz\n            id,\n            jti,\n            device_id,\n            exp             AT TIME ZONE 'UTC' as \"exp!: DateTime<Utc>\",\n            effective_at    AT TIME ZONE 'UTC' as \"effective_at!: DateTime<Utc>\",\n            created_at      AT TIME ZONE 'UTC' as \"created_at!: DateTime<Utc>\",\n            updated_at      AT TIME ZONE 'UTC' as \"updated_at!: DateTime<Utc>\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "jti",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "device_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "exp!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "effective_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at!: DateTime<Utc>",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d683bb39c9c6079e877846907c7c1b1c96b4dbd6f79bda509b62ab8e4b11d678"
+}

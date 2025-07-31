@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS ( SELECT 1 FROM blacklisted_tokens WHERE jti = $1 AND effective_at <= NOW())\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "89e83ab0e46f719c9921a289724e4e0ff6efbd836ed60034f0d411cb6ba7a0cd"
+}

@@ -1,11 +1,16 @@
+use chrono::{Duration, Utc};
 use jsonwebtoken::Header;
-use sqlx::PgExecutor;
+use sqlx::PgConnection;
+use sqlx::{PgExecutor, PgPool};
 
 use crate::config::JWT_CONFIG;
 use crate::db::access_tokens_repo as access_tokens;
+use crate::db::devices_repo;
 use crate::db::refresh_tokens_repo as refresh_tokens;
 use crate::models::device::DeviceId;
-use crate::models::{AccessToken, AccessTokenClaims, Device, NewRefreshToken, RefreshToken};
+use crate::models::{
+    AccessToken, AccessTokenClaims, Device, NewBlacklistedToken, NewRefreshToken, RefreshToken,
+};
 use crate::utils::{secure_random_hex, sha256_random_hex};
 
 use super::errors::ServiceResult;
@@ -23,10 +28,18 @@ pub async fn build_token_pair(
 }
 
 pub async fn revoke_access_token(
-    conn: &deadpool_redis::Pool,
+    conn: impl PgExecutor<'_>,
+    device_id: DeviceId,
     claims: AccessTokenClaims,
 ) -> ServiceResult<()> {
-    access_tokens::blacklist_token(conn, claims).await?;
+    let new_blacklisted_token = NewBlacklistedToken {
+        device_id,
+        jti: claims.jti,
+        exp: claims.exp,
+        effective_at: Utc::now(), // + Duration::seconds(60 as i64),
+    };
+
+    access_tokens::blacklist_token(conn, new_blacklisted_token).await?;
 
     Ok(())
 }

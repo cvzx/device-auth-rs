@@ -11,6 +11,7 @@ use axum_extra::{
     TypedHeader,
 };
 use jsonwebtoken::{Algorithm, Validation};
+use sqlx::PgPool;
 
 use crate::config::JWT_CONFIG;
 use crate::db::access_tokens_repo as access_tokens;
@@ -31,7 +32,7 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         // TODO: ISSUE can be optional in origin service
         validation.set_issuer(&[&JWT_CONFIG.issuer]);
 
-        let claims = validate_token(&state.redis_pool, token, validation).await?;
+        let claims = validate_token(&state.pg_pool, token, validation).await?;
 
         Ok(claims)
     }
@@ -52,7 +53,7 @@ impl FromRequestParts<AppState> for ExpiredTokenAllowed {
         validation.set_issuer(&[&JWT_CONFIG.issuer]);
         validation.validate_exp = false;
 
-        let claims = validate_token(&state.redis_pool, token, validation).await?;
+        let claims = validate_token(&state.pg_pool, token, validation).await?;
 
         Ok(ExpiredTokenAllowed(claims))
     }
@@ -88,7 +89,7 @@ async fn extract_token_from_query_params(parts: &mut Parts) -> Result<String, Au
 }
 
 async fn validate_token(
-    conn: &deadpool_redis::Pool,
+    conn: &PgPool,
     token: String,
     validation: Validation,
 ) -> Result<AccessTokenClaims, AuthError> {

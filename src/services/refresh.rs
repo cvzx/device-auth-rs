@@ -1,6 +1,6 @@
 use sqlx::PgPool;
 
-use crate::db::{devices_cached_repo as devices, refresh_tokens_repo as refresh_tokens};
+use crate::db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens};
 use crate::models::{AccessToken, AccessTokenClaims, RefreshToken};
 
 use super::{
@@ -11,7 +11,7 @@ use super::{
 
 pub async fn refresh_tokens(
     pg_conn: PgPool,
-    redis_conn: deadpool_redis::Pool,
+    _redis_conn: deadpool_redis::Pool,
     claims: AccessTokenClaims,
     refresh_token: &str,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
@@ -25,13 +25,14 @@ pub async fn refresh_tokens(
         return Err(ServiceError::TokenMismatch);
     }
 
-    let device = devices::fetch_by_id(&mut *tx, &redis_conn, device_id)
+    let device = devices::find_by_id(&mut *tx, device_id)
         .await?
         .ok_or(ServiceError::DeviceNotFound(device_id))?;
+    let device_id = device.id;
 
     let new_tokens = build_token_pair(&mut *tx, device).await?;
 
-    revoke_access_token(&redis_conn, claims).await?;
+    revoke_access_token(&mut *tx, device_id, claims).await?;
 
     tx.commit().await?;
 
