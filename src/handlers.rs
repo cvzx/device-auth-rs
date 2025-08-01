@@ -6,7 +6,7 @@ use axum::{
 use axum_client_ip::ClientIp;
 use chrono::Utc;
 
-use crate::{db::devices_repo, services};
+use crate::services;
 use crate::{
     errors::{AppError, AuthError},
     extractors::ExpiredTokenAllowed,
@@ -91,13 +91,7 @@ pub async fn logout_handler(
     State(app_state): State<AppState>,
     claims: AccessTokenClaims,
 ) -> Result<StatusCode, AppError> {
-    let mut tx = app_state.pg_pool.begin().await?;
-
-    if let Some(device) = devices_repo::find_by_device_uuid(&mut *tx, &claims.device_uuid).await? {
-        services::revoke_access_token(&mut *tx, device.id, claims).await?;
-    }
-
-    tx.commit().await?;
+    services::revoke_access_token(&app_state.redis_pool, claims).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
