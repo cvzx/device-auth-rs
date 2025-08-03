@@ -6,6 +6,7 @@ pub struct JwtConfig {
     pub ttl: u64,
     pub long_ttl: u64,
     pub refresh_token_ttl: u64,
+    pub verify_expiration: bool,
     pub keys: Keys,
 }
 
@@ -24,6 +25,8 @@ impl JwtConfig {
             .expect("REFRESH_TOKEN_TTL must be set")
             .parse::<u64>()
             .expect("Incorrect REFRESH_TOKEN_TTL value");
+        let verify_expiration = std::env::var("VERIFY_EXPIRATION")
+            .is_ok_and(|val| matches!(val.to_lowercase().as_str(), "true" | "1" | "yes" | "on"));
         let issuer = std::env::var("ISSUER").ok();
 
         JwtConfig {
@@ -31,6 +34,7 @@ impl JwtConfig {
             ttl,
             long_ttl,
             refresh_token_ttl,
+            verify_expiration,
             keys: Keys::new(secret.as_bytes()),
         }
     }
@@ -38,13 +42,14 @@ impl JwtConfig {
 
 impl Default for JwtConfig {
     fn default() -> Self {
-        let secret = "Default secret";
+        let secret = "Dummy secret";
 
         Self {
             issuer: None,
             ttl: 900,
             long_ttl: 86400,
             refresh_token_ttl: 604800,
+            verify_expiration: false,
             keys: Keys::new(secret.as_bytes()),
         }
     }

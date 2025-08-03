@@ -10,28 +10,32 @@ use sqlx::PgPool;
 use std::env;
 use tower::ServiceExt;
 
+use atenea_rs::config::JwtConfig;
 use atenea_rs::models::{
     AccessToken, CheckInRequest, Device, DeviceParams, RefreshRequest, RefreshToken,
 };
-use atenea_rs::{app, config, db, services, AppState};
+use atenea_rs::{app, db, services, AppState};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
-    let app_state = test_app_state(pg_pool);
-
-    (app(app_state.clone()).await, app_state)
+    create_test_app_with_jwt_config(pg_pool, JwtConfig::new()).await
 }
 
-pub fn test_app_state(pg_pool: PgPool) -> AppState {
+pub async fn create_test_app_with_jwt_config(
+    pg_pool: PgPool,
+    jwt_config: JwtConfig,
+) -> (Router, AppState) {
     let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
     let redis_pool = Config::from_url(redis_url)
         .create_pool(Some(Runtime::Tokio1))
         .unwrap();
 
-    AppState {
+    let app_state = AppState {
         pg_pool,
         redis_pool,
-        jwt_config: config::JwtConfig::new(),
-    }
+        jwt_config,
+    };
+
+    (app(app_state.clone()).await, app_state)
 }
 
 pub async fn create_test_auth_header(state: AppState, device_uuid: &str) -> String {

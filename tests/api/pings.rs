@@ -1,17 +1,17 @@
-use atenea_rs::models::AccessTokenClaims;
+use atenea_rs::config::JwtConfig;
+use atenea_rs::models::{AccessTokenClaims, Device};
 use atenea_rs::AppState;
 
-use axum::{
-    body::Body,
-    http::{Request, Response, StatusCode},
-    Router,
-};
+use axum::body::Body;
+use axum::http::{Request, Response, StatusCode};
+use axum::Router;
+use chrono::{Duration, Utc};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
 use crate::common::{
-    build_auth_header, create_test_app, create_test_token_pair, fetch_saved_device,
-    make_logout_request, make_public_ping_request,
+    build_auth_header, create_test_app, create_test_app_with_jwt_config, create_test_token_pair,
+    fetch_saved_device, make_logout_request, make_public_ping_request,
 };
 
 struct PingTestSetup(Router, String, AppState);
@@ -138,16 +138,60 @@ async fn test_public_ping_returns_ok_with_access_token_without_iss(pg_pool: PgPo
     let PingTestSetup(app, _access_token, state) = setup_for_ping_test(&pg_pool).await;
 
     let device = fetch_saved_device(&pg_pool).await;
-    let time = chrono::Utc::now().timestamp() as u64;
+    let iat = Utc::now().timestamp() as u64;
+    let token = create_auth_token_with_iat_and_state(device, iat, &state);
+
+    let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[sqlx::test(fixtures("devices"))]
+async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_disabled(
+    pg_pool: PgPool,
+) {
+    // Disable verifying token expiration
+    let jwt_config = JwtConfig {
+        verify_expiration: false,
+        ..JwtConfig::new()
+    };
+
+    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
+    let device = fetch_saved_device(&state.pg_pool).await;
+    // Create expired access_token without iss claim
+    let iat_day_ago = (Utc::now() - Duration::days(1)).timestamp() as u64;
+    let token = create_auth_token_with_iat_and_state(device, iat_day_ago, &state);
+
+    let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[sqlx::test(fixtures("devices"))]
+async fn test_public_ping_returns_unauthorized_with_expired_token_if_verify_expiration_enabled(
+    pg_pool: PgPool,
+) {
+    // Enable verifying token expiration
+    let jwt_config = JwtConfig {
+        verify_expiration: true,
+        ..JwtConfig::new()
+    };
+
+    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
+    let device = fetch_saved_device(&state.pg_pool).await;
+    // Create expired access_token without iss claim
+    let iat_day_ago = (Utc::now() - Duration::days(1)).timestamp() as u64;
+    let token = create_auth_token_with_iat_and_state(device, iat_day_ago, &state);
+
+    let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
     let claims =
-        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, time, time + 60);
-    let token = jsonwebtoken::encode(
+        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
+    jsonwebtoken::encode(
         &jsonwebtoken::Header::default(),
         &claims,
         &state.jwt_config.keys.encoding,
     )
-    .expect("Failed to encode test access token");
-
-    let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
-    assert_eq!(response.status(), StatusCode::OK);
+    .expect("Failed to encode test access token")
 }

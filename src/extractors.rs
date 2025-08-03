@@ -11,10 +11,10 @@ use axum_extra::{
 };
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
-use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
 use crate::AppState;
+use crate::{config::JwtConfig, db::access_tokens_repo as access_tokens};
 
 impl FromRequestParts<AppState> for AccessTokenClaims {
     type Rejection = AuthError;
@@ -24,8 +24,12 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let redis_pool = &state.redis_pool;
-        let issuer = &state.jwt_config.issuer;
         let decoding_key = &state.jwt_config.keys.decoding;
+        let JwtConfig {
+            issuer,
+            verify_expiration,
+            ..
+        } = &state.jwt_config;
 
         let token = extract_token(parts).await?;
 
@@ -33,6 +37,7 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         if let Some(issuer) = issuer {
             validation.set_issuer(&[issuer]);
         }
+        validation.validate_exp = *verify_expiration;
 
         let claims = validate_token(redis_pool, token, decoding_key, validation).await?;
 
