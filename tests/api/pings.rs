@@ -14,10 +14,10 @@ use crate::common::{
 struct PingTestSetup(Router, String);
 
 async fn setup_for_ping_test(pg_pool: &PgPool) -> PingTestSetup {
-    let (app, _) = create_test_app(pg_pool.clone()).await;
+    let (app, state) = create_test_app(pg_pool.clone()).await;
     // device_uuid from fixtures
     let device_uuid = "fixture-550e8400-e29b-41d4-a716";
-    let (access_token, _) = create_test_token_pair(&pg_pool, device_uuid).await;
+    let (access_token, _) = create_test_token_pair(state, device_uuid).await;
 
     PingTestSetup(app, access_token.token)
 }

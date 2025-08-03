@@ -1,7 +1,6 @@
-use sqlx::PgPool;
-
 use crate::db::{devices_cached_repo as devices, refresh_tokens_repo as refresh_tokens};
 use crate::models::{AccessToken, AccessTokenClaims, RefreshToken};
+use crate::AppState;
 
 use super::{
     build_token_pair,
@@ -10,12 +9,17 @@ use super::{
 };
 
 pub async fn refresh_tokens(
-    pg_conn: PgPool,
-    redis_conn: deadpool_redis::Pool,
+    state: AppState,
     claims: AccessTokenClaims,
     refresh_token: &str,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
-    let mut tx = pg_conn.begin().await?;
+    let AppState {
+        pg_pool,
+        redis_pool,
+        jwt_config,
+    } = &state;
+
+    let mut tx = pg_pool.begin().await?;
 
     let (device_id, jti) = refresh_tokens::delete_by_token(&mut *tx, refresh_token)
         .await?
@@ -25,13 +29,13 @@ pub async fn refresh_tokens(
         return Err(ServiceError::TokenMismatch);
     }
 
-    let device = devices::fetch_by_id(&mut *tx, &redis_conn, device_id)
+    let device = devices::fetch_by_id(&mut *tx, &redis_pool, device_id)
         .await?
         .ok_or(ServiceError::DeviceNotFound(device_id))?;
 
-    let new_tokens = build_token_pair(&mut *tx, device).await?;
+    let new_tokens = build_token_pair(&mut *tx, device, jwt_config).await?;
 
-    revoke_access_token(&redis_conn, claims).await?;
+    revoke_access_token(&redis_pool, claims).await?;
 
     tx.commit().await?;
 

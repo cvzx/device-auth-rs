@@ -1,6 +1,5 @@
 use axum::{
     body::Body,
-    extract::Query,
     http::{Request, Response},
     Router,
 };
@@ -11,10 +10,10 @@ use sqlx::PgPool;
 use std::env;
 use tower::ServiceExt;
 
-use atenea_rs::models::{AccessToken, CheckInRequest, Device, DeviceParams, RefreshToken};
-use atenea_rs::services::build_token_pair;
-use atenea_rs::{app, AppState};
-use atenea_rs::{db::devices_repo, models::RefreshRequest};
+use atenea_rs::models::{
+    AccessToken, CheckInRequest, Device, DeviceParams, RefreshRequest, RefreshToken,
+};
+use atenea_rs::{app, config, db, services, AppState};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
     let app_state = test_app_state(pg_pool);
@@ -31,27 +30,37 @@ pub fn test_app_state(pg_pool: PgPool) -> AppState {
     AppState {
         pg_pool,
         redis_pool,
+        jwt_config: config::JwtConfig::new(),
     }
 }
 
-pub async fn create_test_auth_header(conn: &PgPool, device_uuid: &str) -> String {
-    let (AccessToken { token, .. }, _) = create_test_token_pair(conn, device_uuid).await;
+pub async fn create_test_auth_header(state: AppState, device_uuid: &str) -> String {
+    let (AccessToken { token, .. }, _) = create_test_token_pair(state, device_uuid).await;
 
     format!("Bearer {}", token)
 }
 
 pub async fn create_test_token_pair(
-    conn: &PgPool,
+    state: AppState,
     device_uuid: &str,
 ) -> (AccessToken, RefreshToken) {
-    let mut conn = conn.acquire().await.expect("Failed to acquire connection");
+    let AppState {
+        pg_pool,
+        redis_pool: _,
+        jwt_config,
+    } = &state;
 
-    let device = devices_repo::find_by_device_uuid(&mut *conn, device_uuid)
+    let mut conn = pg_pool
+        .acquire()
+        .await
+        .expect("Failed to acquire connection");
+
+    let device = db::devices_repo::find_by_device_uuid(&mut *conn, device_uuid)
         .await
         .expect("Error fetching test device by uuid")
         .expect("Couldn't find test device");
 
-    build_token_pair(&mut *conn, device)
+    services::build_token_pair(&mut *conn, device, jwt_config)
         .await
         .expect("Error generating test access token")
 }
@@ -68,7 +77,9 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
 }
 
 pub async fn make_check_in_request(router: Router, device_params: DeviceParams) -> Response<Body> {
-    let request = CheckInRequest { device: device_params };
+    let request = CheckInRequest {
+        device: device_params,
+    };
     let json_body = serde_json::to_string(&request).unwrap();
 
     router

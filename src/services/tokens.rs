@@ -1,7 +1,7 @@
 use jsonwebtoken::Header;
 use sqlx::PgExecutor;
 
-use crate::config::JWT_CONFIG;
+use crate::config::JwtConfig;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::db::refresh_tokens_repo as refresh_tokens;
 use crate::models::device::DeviceId;
@@ -13,11 +13,13 @@ use super::errors::ServiceResult;
 pub async fn build_token_pair(
     conn: impl PgExecutor<'_>,
     device: Device,
+    jwt_config: &JwtConfig,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let device_id = device.id;
 
-    let new_access_token = build_access_token(device)?;
-    let new_refresh_token = build_refresh_token(conn, &new_access_token, device_id).await?;
+    let new_access_token = build_access_token(device, jwt_config)?;
+    let new_refresh_token =
+        build_refresh_token(conn, &new_access_token, device_id, jwt_config).await?;
 
     Ok((new_access_token, new_refresh_token))
 }
@@ -31,20 +33,21 @@ pub async fn revoke_access_token(
     Ok(())
 }
 
-fn build_access_token(device: Device) -> ServiceResult<AccessToken> {
+fn build_access_token(device: Device, jwt_config: &JwtConfig) -> ServiceResult<AccessToken> {
+    let encoding_key = &jwt_config.keys.encoding;
     let jti = secure_random_hex(16);
-    let iss = JWT_CONFIG.issuer.clone();
+    let iss = jwt_config.issuer.clone();
     let iat = chrono::Utc::now().timestamp() as u64;
 
     let exp = iat
         + if device.allow_refresh {
-            JWT_CONFIG.ttl
+            jwt_config.ttl
         } else {
-            JWT_CONFIG.long_ttl
+            jwt_config.long_ttl
         };
 
-    let claims = AccessTokenClaims::from_device(device, jti, Some(iss), iat, exp);
-    let token = jsonwebtoken::encode(&Header::default(), &claims, &JWT_CONFIG.keys.encoding)?;
+    let claims = AccessTokenClaims::from_device(device, jti, iss, iat, exp);
+    let token = jsonwebtoken::encode(&Header::default(), &claims, encoding_key)?;
     let new_access_token = AccessToken::from_claims(claims, token);
 
     Ok(new_access_token)
@@ -54,11 +57,12 @@ async fn build_refresh_token(
     conn: impl PgExecutor<'_>,
     access_token: &AccessToken,
     device_id: DeviceId,
+    jwt_config: &JwtConfig,
 ) -> ServiceResult<RefreshToken> {
     let new_refresh_token = NewRefreshToken {
         device_id,
         jti: access_token.jti.clone(),
-        exp: access_token.iat + JWT_CONFIG.refresh_token_ttl,
+        exp: access_token.iat + jwt_config.refresh_token_ttl,
         token: sha256_random_hex(16),
     };
 

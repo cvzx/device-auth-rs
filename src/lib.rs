@@ -5,21 +5,22 @@ use sqlx::PgPool;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnFailure, DefaultOnResponse, TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
+pub mod config;
 pub mod db;
 pub mod errors;
 pub mod models;
 pub mod services;
 
-mod config;
 mod extractors;
 mod handlers;
 mod routes;
 mod utils;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AppState {
     pub pg_pool: PgPool,
     pub redis_pool: deadpool_redis::Pool,
+    pub jwt_config: config::JwtConfig,
 }
 
 pub async fn app(app_state: AppState) -> Router {

@@ -25,7 +25,7 @@ pub async fn check_in_handler(
 ) -> Result<Json<TokensResponse>, AppError> {
     let new_device = NewDevice::from_params(request_body.device, Utc::now(), remote_ip);
 
-    let tokens = services::check_in(app_state.pg_pool, new_device).await?;
+    let tokens = services::check_in(app_state, new_device).await?;
 
     Ok(Json(TokensResponse::new(tokens)))
 }
@@ -52,13 +52,7 @@ pub async fn refresh_token_post_handler(
         return Err(AppError::MissingRefreshToken);
     }
 
-    let new_tokens = services::refresh_tokens(
-        app_state.pg_pool,
-        app_state.redis_pool,
-        claims,
-        refresh_token,
-    )
-    .await?;
+    let new_tokens = services::refresh_tokens(app_state, claims, refresh_token).await?;
 
     Ok(Json(TokensResponse::new(new_tokens)))
 }
@@ -75,13 +69,7 @@ pub async fn refresh_token_get_handler(
         return Err(AppError::MissingRefreshToken);
     }
 
-    let new_tokens = services::refresh_tokens(
-        app_state.pg_pool,
-        app_state.redis_pool,
-        claims,
-        refresh_token,
-    )
-    .await?;
+    let new_tokens = services::refresh_tokens(app_state, claims, refresh_token).await?;
 
     Ok(Json(TokensResponse::new(new_tokens)))
 }

@@ -1,17 +1,7 @@
 use std::net::SocketAddr;
 use tokio::signal;
 
-mod config;
-mod db;
-mod errors;
-mod extractors;
-mod handlers;
-mod models;
-mod routes;
-mod services;
-mod utils;
-
-use atenea_rs::{app, AppState};
+use atenea_rs::{app, config::JwtConfig, db, AppState};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -20,6 +10,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         pg_pool: db::connection::create_pg_pool().await?,
         redis_pool: db::connection::create_redis_pool().await?,
+        jwt_config: JwtConfig::new(),
     };
 
     let app = app(state).await;

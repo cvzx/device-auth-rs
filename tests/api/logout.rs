@@ -9,8 +9,8 @@ async fn setup_for_logout_test(pg_pool: &PgPool) -> LogoutTestSetup {
     // device_uuid of device from fixtures
     let device_uuid = "fixture-550e8400-e29b-41d4-a716";
 
-    let (app, app_state) = create_test_app(pg_pool.clone()).await;
-    let auth_header = create_test_auth_header(&app_state.pg_pool, device_uuid).await;
+    let (app, state) = create_test_app(pg_pool.clone()).await;
+    let auth_header = create_test_auth_header(state, device_uuid).await;
 
     LogoutTestSetup(app, auth_header)
 }

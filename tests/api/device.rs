@@ -9,9 +9,9 @@ use atenea_rs::models::{Device, DeviceResponse};
 struct DeviceTestSetup(Router, Device, String);
 
 async fn setup_for_device_test(pg_pool: &PgPool) -> DeviceTestSetup {
-    let (app, app_state) = create_test_app(pg_pool.clone()).await;
-    let device = fetch_saved_device(&app_state.pg_pool).await;
-    let auth_header = create_test_auth_header(&app_state.pg_pool, &device.device_uuid).await;
+    let (app, state) = create_test_app(pg_pool.clone()).await;
+    let device = fetch_saved_device(&state.pg_pool).await;
+    let auth_header = create_test_auth_header(state, &device.device_uuid).await;
 
     DeviceTestSetup(app, device, auth_header)
 }

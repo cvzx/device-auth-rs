@@ -1,18 +1,16 @@
 use std::collections::HashMap;
 
 use axum::{
-    body::Bytes,
     extract::{FromRequestParts, Query},
     http::request::Parts,
-    Json, RequestPartsExt,
+    RequestPartsExt,
 };
 use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
 };
-use jsonwebtoken::{Algorithm, Validation};
+use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
-use crate::config::JWT_CONFIG;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
@@ -25,13 +23,18 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        let redis_pool = &state.redis_pool;
+        let issuer = &state.jwt_config.issuer;
+        let decoding_key = &state.jwt_config.keys.decoding;
+
         let token = extract_token(parts).await?;
 
         let mut validation = Validation::new(Algorithm::HS256);
-        // TODO: ISSUE can be optional in origin service
-        validation.set_issuer(&[&JWT_CONFIG.issuer]);
+        if let Some(issuer) = issuer {
+            validation.set_issuer(&[issuer]);
+        }
 
-        let claims = validate_token(&state.redis_pool, token, validation).await?;
+        let claims = validate_token(redis_pool, token, decoding_key, validation).await?;
 
         Ok(claims)
     }
@@ -46,13 +49,19 @@ impl FromRequestParts<AppState> for ExpiredTokenAllowed {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        let redis_pool = &state.redis_pool;
+        let issuer = &state.jwt_config.issuer;
+        let decoding_key = &state.jwt_config.keys.decoding;
+
         let token = extract_token(parts).await?;
 
         let mut validation = Validation::new(Algorithm::HS256);
-        validation.set_issuer(&[&JWT_CONFIG.issuer]);
         validation.validate_exp = false;
+        if let Some(issuer) = issuer {
+            validation.set_issuer(&[issuer]);
+        }
 
-        let claims = validate_token(&state.redis_pool, token, validation).await?;
+        let claims = validate_token(redis_pool, token, decoding_key, validation).await?;
 
         Ok(ExpiredTokenAllowed(claims))
     }
@@ -90,11 +99,11 @@ async fn extract_token_from_query_params(parts: &mut Parts) -> Result<String, Au
 async fn validate_token(
     conn: &deadpool_redis::Pool,
     token: String,
+    decoding_key: &DecodingKey,
     validation: Validation,
 ) -> Result<AccessTokenClaims, AuthError> {
-    let token_data =
-        jsonwebtoken::decode::<AccessTokenClaims>(&token, &JWT_CONFIG.keys.decoding, &validation)
-            .map_err(|_| AuthError::InvalidToken)?;
+    let token_data = jsonwebtoken::decode::<AccessTokenClaims>(&token, decoding_key, &validation)
+        .map_err(|_| AuthError::InvalidToken)?;
 
     let claims = token_data.claims;
 
