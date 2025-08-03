@@ -25,11 +25,27 @@ pub async fn fetch_by_id(
     }
 
     let device_opt = devices_repo::find_by_id(pg_conn, id).await?;
+    if let Some(device) = &device_opt {
+        let device = device.clone();
+        let key = key.clone();
 
-    if let Some(ref device) = device_opt {
-        let encoded = bincode::serde::encode_to_vec(device, standard())?;
-        let _: () = conn.set_ex(&key, encoded, DEVICE_CACHE_TTL).await?;
+        tokio::spawn(async move {
+            if let Err(e) = cache_device(conn, device, &key).await {
+                tracing::error!("Failed to cache device in Redis {}", e);
+            }
+        });
     }
 
     Ok(device_opt)
+}
+
+async fn cache_device(
+    mut conn: deadpool_redis::Connection,
+    device: Device,
+    caching_key: &str,
+) -> DatabaseResult<()> {
+    let encoded = bincode::serde::encode_to_vec(device, standard())?;
+    let _: () = conn.set_ex(caching_key, encoded, DEVICE_CACHE_TTL).await?;
+
+    Ok(())
 }

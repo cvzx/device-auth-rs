@@ -5,13 +5,13 @@ sqlx-prepare:
 	cargo sqlx prepare --database-url $(DATABASE_URL)
 
 test:
-	cargo test
+	cargo nextest run
 
 test-unit:
-	cargo test --lib
+	cargo nextest run --lib
 
 test-integration:
-	DISABLE_TRACING=1 cargo test --test '*'
+	cargo nextest run --tests
 
 run:
 	cargo run
