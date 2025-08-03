@@ -5,7 +5,7 @@ pub mod device;
 pub mod refresh_token;
 
 pub use access_token::{AccessToken, AccessTokenClaims};
-pub use device::{Device, DeviceParams, DeviceResponse, NewDevice};
+pub use device::{Device, DeviceId, DeviceParams, DeviceResponse, NewDevice};
 pub use refresh_token::{NewRefreshToken, RefreshToken};
 
 #[derive(Debug, Deserialize, Serialize)]

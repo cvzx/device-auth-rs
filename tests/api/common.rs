@@ -37,7 +37,7 @@ pub fn test_app_state(pg_pool: PgPool) -> AppState {
 pub async fn create_test_auth_header(state: AppState, device_uuid: &str) -> String {
     let (AccessToken { token, .. }, _) = create_test_token_pair(state, device_uuid).await;
 
-    format!("Bearer {}", token)
+    format!("Bearer {token}")
 }
 
 pub async fn create_test_token_pair(
@@ -70,10 +70,12 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
         .await
         .expect("Failed to read response body");
 
-    serde_json::from_slice(&body_bytes).expect(&format!(
-        "Failed to deserialize response as {}",
-        std::any::type_name::<T>()
-    ))
+    serde_json::from_slice(&body_bytes).unwrap_or_else(|_| {
+        panic!(
+            "Failed to deserialize response as {}",
+            std::any::type_name::<T>()
+        )
+    })
 }
 
 pub async fn make_check_in_request(router: Router, device_params: DeviceParams) -> Response<Body> {
@@ -237,5 +239,5 @@ pub async fn fetch_refresh_token(pg_pool: &PgPool) -> RefreshToken {
 }
 
 pub fn build_auth_header(token: &str) -> String {
-    format!("Bearer {}", token)
+    format!("Bearer {token}")
 }

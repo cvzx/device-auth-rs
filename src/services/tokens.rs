@@ -4,8 +4,9 @@ use sqlx::PgExecutor;
 use crate::config::JwtConfig;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::db::refresh_tokens_repo as refresh_tokens;
-use crate::models::device::DeviceId;
-use crate::models::{AccessToken, AccessTokenClaims, Device, NewRefreshToken, RefreshToken};
+use crate::models::{
+    AccessToken, AccessTokenClaims, Device, DeviceId, NewRefreshToken, RefreshToken,
+};
 use crate::utils::{secure_random_hex, sha256_random_hex};
 
 use super::errors::ServiceResult;

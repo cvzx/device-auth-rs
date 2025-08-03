@@ -11,7 +11,7 @@ struct RefreshTokenTestSetup(Router, String, String);
 
 async fn setup_for_refresh_token_test(pg_pool: &PgPool) -> RefreshTokenTestSetup {
     let (app, state) = create_test_app(pg_pool.clone()).await;
-    let device = fetch_saved_device(&pg_pool).await;
+    let device = fetch_saved_device(pg_pool).await;
     let (access_token, refresh_token) = create_test_token_pair(state, &device.device_uuid).await;
 
     RefreshTokenTestSetup(app, access_token.token, refresh_token.token)
