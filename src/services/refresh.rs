@@ -29,13 +29,13 @@ pub async fn refresh_tokens(
         return Err(ServiceError::TokenMismatch);
     }
 
-    let device = devices::fetch_by_id(&mut *tx, &redis_pool, device_id)
+    let device = devices::fetch_by_id(&mut *tx, redis_pool, device_id)
         .await?
         .ok_or(ServiceError::DeviceNotFound(device_id))?;
 
     let new_tokens = build_token_pair(&mut *tx, device, jwt_config).await?;
 
-    revoke_access_token(&redis_pool, claims).await?;
+    revoke_access_token(redis_pool, claims).await?;
 
     tx.commit().await?;
 

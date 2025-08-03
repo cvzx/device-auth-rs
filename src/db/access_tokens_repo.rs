@@ -8,7 +8,7 @@ use super::DatabaseResult;
 pub async fn is_token_blacklisted(conn: &Pool, jti: &str) -> DatabaseResult<bool> {
     let mut conn = conn.get().await?;
 
-    let key = format!("blacklist:jti:{}", jti);
+    let key = format!("blacklist:jti:{jti}");
     let exist = conn.exists(key).await?;
 
     Ok(exist)

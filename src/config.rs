@@ -36,6 +36,20 @@ impl JwtConfig {
     }
 }
 
+impl Default for JwtConfig {
+    fn default() -> Self {
+        let secret = "Default secret";
+
+        Self {
+            issuer: None,
+            ttl: 900,
+            long_ttl: 86400,
+            refresh_token_ttl: 604800,
+            keys: Keys::new(secret.as_bytes()),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Keys {
     pub encoding: EncodingKey,
