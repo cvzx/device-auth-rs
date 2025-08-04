@@ -8,7 +8,7 @@ pub async fn create_pg_pool() -> DatabaseResult<PgPool> {
     let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set");
 
     let pool = PgPoolOptions::new()
-        .max_connections(50)
+        .max_connections(45)
         .acquire_timeout(Duration::from_secs(5))
         .connect(&database_url)
         .await?;
@@ -22,7 +22,7 @@ pub async fn create_redis_pool() -> DatabaseResult<deadpool_redis::Pool> {
     let mut config = Config::from_url(redis_url);
 
     let pool_config = PoolConfig {
-        max_size: 150,
+        max_size: 15,
 
         timeouts: Timeouts {
             wait: Some(Duration::from_secs(5)),
