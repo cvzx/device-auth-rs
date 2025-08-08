@@ -17,7 +17,7 @@ use atenea_rs::models::{
 use atenea_rs::{app, db, services, AppState};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
-    create_test_app_with_jwt_config(pg_pool, JwtConfig::new()).await
+    create_test_app_with_jwt_config(pg_pool, JwtConfig::default()).await
 }
 
 pub async fn create_test_app_with_jwt_config(

@@ -28,8 +28,9 @@ pub async fn build_token_pair(
 pub async fn revoke_access_token(
     conn: &deadpool_redis::Pool,
     claims: AccessTokenClaims,
+    jwt_config: &JwtConfig,
 ) -> ServiceResult<()> {
-    access_tokens::blacklist_token(conn, claims).await?;
+    access_tokens::blacklist_token(conn, claims, jwt_config).await?;
 
     Ok(())
 }

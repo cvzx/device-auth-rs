@@ -35,7 +35,7 @@ pub async fn refresh_tokens(
 
     let new_tokens = build_token_pair(&mut *tx, device, jwt_config).await?;
 
-    revoke_access_token(redis_pool, claims).await?;
+    revoke_access_token(redis_pool, claims, jwt_config).await?;
 
     tx.commit().await?;
 

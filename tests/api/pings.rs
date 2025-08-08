@@ -7,6 +7,7 @@ use axum::http::{Request, Response, StatusCode};
 use axum::Router;
 use chrono::{Duration, Utc};
 use sqlx::PgPool;
+use tokio::time::{sleep, Duration as TokioDuration};
 use tower::ServiceExt;
 
 use crate::common::{
@@ -152,7 +153,7 @@ async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_dis
     // Disable verifying token expiration
     let jwt_config = JwtConfig {
         verify_expiration: false,
-        ..JwtConfig::new()
+        ..JwtConfig::default()
     };
 
     let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
@@ -172,7 +173,7 @@ async fn test_public_ping_returns_unauthorized_with_expired_token_if_verify_expi
     // Enable verifying token expiration
     let jwt_config = JwtConfig {
         verify_expiration: true,
-        ..JwtConfig::new()
+        ..JwtConfig::default()
     };
 
     let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
@@ -194,4 +195,35 @@ fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppSta
         &state.jwt_config.keys.encoding,
     )
     .expect("Failed to encode test access token")
+}
+
+#[sqlx::test(fixtures("devices"))]
+async fn test_public_ping_returns_ok_with_blacklisted_token_during_graceful_period(
+    pg_pool: PgPool,
+) {
+    // Enable blacklisted token_graceful period
+    let grace_period = 1;
+    let jwt_config = JwtConfig {
+        blacklisted_token_graceful: grace_period,
+        ..JwtConfig::default()
+    };
+    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
+    // device_uuid from fixtures
+    let device_uuid = "fixture-550e8400-e29b-41d4-a716";
+    let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
+
+    // Logout
+    let auth_header = build_auth_header(&access_token.token);
+    let response = make_logout_request(app.clone(), &auth_header).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    // Old access token should be valid during grace period
+    let response = make_public_ping_request(app.clone(), &auth_header).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    sleep(TokioDuration::from_secs(grace_period)).await;
+
+    // Old access token should be invalid after grace period
+    let response = make_public_ping_request(app.clone(), &auth_header).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
