@@ -11,19 +11,39 @@ use tokio::time::{sleep, Duration as TokioDuration};
 use tower::ServiceExt;
 
 use crate::common::{
-    build_auth_header, create_test_app, create_test_app_with_jwt_config, create_test_token_pair,
-    fetch_saved_device, make_logout_request, make_public_ping_request,
+    build_auth_header, create_test_app_with_jwt_config, create_test_token_pair, fetch_saved_device,
+    make_logout_request, make_public_ping_request,
 };
 
 struct PingTestSetup(Router, String, AppState);
 
 async fn setup_for_ping_test(pg_pool: &PgPool) -> PingTestSetup {
-    let (app, state) = create_test_app(pg_pool.clone()).await;
+    let jwt_config = JwtConfig::default();
+
+    setup_for_ping_test_with_jwt_config(pg_pool, jwt_config).await
+}
+
+async fn setup_for_ping_test_with_jwt_config(
+    pg_pool: &PgPool,
+    jwt_config: JwtConfig,
+) -> PingTestSetup {
+    let (app, state) = create_test_app_with_jwt_config(pg_pool.clone(), jwt_config).await;
     // device_uuid from fixtures
     let device_uuid = "fixture-550e8400-e29b-41d4-a716";
     let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
 
     PingTestSetup(app, access_token.token, state)
+}
+
+fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
+    let claims =
+        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
+    jsonwebtoken::encode(
+        &jsonwebtoken::Header::default(),
+        &claims,
+        &state.jwt_config.keys.encoding,
+    )
+    .expect("Failed to encode test access token")
 }
 
 async fn make_private_ping_request(app: Router) -> Response<Body> {
@@ -156,10 +176,12 @@ async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_dis
         ..JwtConfig::default()
     };
 
-    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
-    let device = fetch_saved_device(&state.pg_pool).await;
+    let PingTestSetup(app, _access_token, state) =
+        setup_for_ping_test_with_jwt_config(&pg_pool, jwt_config).await;
+
     // Create expired access_token without iss claim
     let iat_day_ago = (Utc::now() - Duration::days(1)).timestamp() as u64;
+    let device = fetch_saved_device(&state.pg_pool).await;
     let token = create_auth_token_with_iat_and_state(device, iat_day_ago, &state);
 
     let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
@@ -176,44 +198,35 @@ async fn test_public_ping_returns_unauthorized_with_expired_token_if_verify_expi
         ..JwtConfig::default()
     };
 
-    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
-    let device = fetch_saved_device(&state.pg_pool).await;
+    let PingTestSetup(app, _access_token, state) =
+        setup_for_ping_test_with_jwt_config(&pg_pool, jwt_config).await;
+
     // Create expired access_token without iss claim
     let iat_day_ago = (Utc::now() - Duration::days(1)).timestamp() as u64;
+    let device = fetch_saved_device(&state.pg_pool).await;
     let token = create_auth_token_with_iat_and_state(device, iat_day_ago, &state);
 
     let response = make_public_ping_request_with_access_token_in_query(app, &token).await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
-fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
-    let claims =
-        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
-    jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &state.jwt_config.keys.encoding,
-    )
-    .expect("Failed to encode test access token")
-}
-
 #[sqlx::test(fixtures("devices"))]
 async fn test_public_ping_returns_ok_with_blacklisted_token_during_graceful_period(
     pg_pool: PgPool,
 ) {
-    // Enable blacklisted token_graceful period
     let grace_period = 1;
+
+    // Enable blacklisted token_graceful period
     let jwt_config = JwtConfig {
         blacklisted_token_graceful: grace_period,
         ..JwtConfig::default()
     };
-    let (app, state) = create_test_app_with_jwt_config(pg_pool, jwt_config).await;
-    // device_uuid from fixtures
-    let device_uuid = "fixture-550e8400-e29b-41d4-a716";
-    let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
+
+    let PingTestSetup(app, access_token, _state) =
+        setup_for_ping_test_with_jwt_config(&pg_pool, jwt_config).await;
 
     // Logout
-    let auth_header = build_auth_header(&access_token.token);
+    let auth_header = build_auth_header(&access_token);
     let response = make_logout_request(app.clone(), &auth_header).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
