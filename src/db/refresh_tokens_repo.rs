@@ -2,11 +2,7 @@ use super::DatabaseResult;
 use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 
-// TODO: reimport to short path
-use crate::models::{
-    device::DeviceId,
-    refresh_token::{NewRefreshToken, RefreshToken},
-};
+use crate::models::{DeviceId, NewRefreshToken, RefreshToken};
 
 pub async fn insert(
     conn: impl PgExecutor<'_>,

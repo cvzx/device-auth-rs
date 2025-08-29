@@ -10,9 +10,6 @@ test:
 test-unit:
 	cargo nextest run --lib
 
-test-integration:
-	cargo nextest run --tests
-
 run:
 	cargo run
 

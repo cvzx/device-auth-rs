@@ -3,7 +3,7 @@ use crate::models::{AccessToken, AccessTokenClaims, RefreshToken};
 use crate::AppState;
 
 use super::{
-    build_token_pair,
+    create_token_pair,
     errors::{ServiceError, ServiceResult},
     revoke_access_token,
 };
@@ -33,7 +33,7 @@ pub async fn refresh_tokens(
         .await?
         .ok_or(ServiceError::DeviceNotFound(device_id))?;
 
-    let new_tokens = build_token_pair(&mut *tx, device, jwt_config).await?;
+    let new_tokens = create_token_pair(&mut *tx, device, jwt_config).await?;
 
     revoke_access_token(redis_pool, claims, jwt_config).await?;
 

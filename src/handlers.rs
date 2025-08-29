@@ -3,10 +3,8 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use axum_client_ip::ClientIp;
 use chrono::Utc;
 
-use crate::services;
 use crate::{
     errors::{AppError, AuthError},
     extractors::ExpiredTokenAllowed,
@@ -16,6 +14,7 @@ use crate::{
     },
     AppState,
 };
+use crate::{extractors::ClientIp, services};
 
 #[tracing::instrument(level = "debug", skip(app_state))]
 pub async fn check_in_handler(

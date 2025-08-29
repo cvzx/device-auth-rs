@@ -6,6 +6,21 @@ use sqlx::FromRow;
 
 use super::access_token::AccessTokenClaims;
 
+#[derive(sqlx::Type, Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+pub struct DeviceId(pub i64);
+
+impl From<i64> for DeviceId {
+    fn from(value: i64) -> Self {
+        Self(value)
+    }
+}
+
+impl std::fmt::Display for DeviceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DeviceParams {
     pub brand: String,
@@ -181,20 +196,5 @@ impl From<Device> for DeviceResponse {
             new_user: device.new_user,
             lma: device.lma,
         }
-    }
-}
-
-#[derive(sqlx::Type, Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-pub struct DeviceId(pub i64);
-
-impl From<i64> for DeviceId {
-    fn from(value: i64) -> Self {
-        Self(value)
-    }
-}
-
-impl std::fmt::Display for DeviceId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
     }
 }

@@ -11,16 +11,16 @@ use crate::utils::{secure_random_hex, sha256_random_hex};
 
 use super::errors::ServiceResult;
 
-pub async fn build_token_pair(
+pub async fn create_token_pair(
     conn: impl PgExecutor<'_>,
     device: Device,
     jwt_config: &JwtConfig,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let device_id = device.id;
 
-    let new_access_token = build_access_token(device, jwt_config)?;
+    let new_access_token = create_access_token(device, jwt_config)?;
     let new_refresh_token =
-        build_refresh_token(conn, &new_access_token, device_id, jwt_config).await?;
+        create_refresh_token(conn, &new_access_token, device_id, jwt_config).await?;
 
     Ok((new_access_token, new_refresh_token))
 }
@@ -35,7 +35,7 @@ pub async fn revoke_access_token(
     Ok(())
 }
 
-fn build_access_token(device: Device, jwt_config: &JwtConfig) -> ServiceResult<AccessToken> {
+fn create_access_token(device: Device, jwt_config: &JwtConfig) -> ServiceResult<AccessToken> {
     let encoding_key = &jwt_config.keys.encoding;
     let jti = secure_random_hex(16);
     let iss = jwt_config.issuer.clone();
@@ -55,7 +55,7 @@ fn build_access_token(device: Device, jwt_config: &JwtConfig) -> ServiceResult<A
     Ok(new_access_token)
 }
 
-async fn build_refresh_token(
+async fn create_refresh_token(
     conn: impl PgExecutor<'_>,
     access_token: &AccessToken,
     device_id: DeviceId,

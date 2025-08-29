@@ -1,6 +1,7 @@
 use deadpool_redis::redis::RedisError;
 
-use crate::{db::DatabaseError, models::device::DeviceId};
+use crate::db::DatabaseError;
+use crate::models::DeviceId;
 
 pub type ServiceResult<T> = Result<T, ServiceError>;
 

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-pub mod access_token;
-pub mod device;
-pub mod refresh_token;
+mod access_token;
+mod device;
+mod refresh_token;
 
 pub use access_token::{AccessToken, AccessTokenClaims};
 pub use device::{Device, DeviceId, DeviceParams, DeviceResponse, NewDevice};

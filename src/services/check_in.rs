@@ -18,7 +18,7 @@ pub async fn check_in(
     refresh_tokens::delete_by_device(&mut *tx, device.id).await?;
 
     let (access_token, refresh_token) =
-        tokens::build_token_pair(&mut *tx, device, jwt_config).await?;
+        tokens::create_token_pair(&mut *tx, device, jwt_config).await?;
 
     tx.commit().await?;
 

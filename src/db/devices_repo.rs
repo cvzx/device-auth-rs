@@ -3,7 +3,7 @@ use sqlx::PgExecutor;
 
 use super::DatabaseResult;
 
-use crate::models::{device::DeviceId, Device, NewDevice};
+use crate::models::{Device, DeviceId, NewDevice};
 
 pub async fn find_by_id(conn: impl PgExecutor<'_>, id: DeviceId) -> DatabaseResult<Option<Device>> {
     let device = sqlx::query_as!(

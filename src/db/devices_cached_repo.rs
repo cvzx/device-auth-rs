@@ -5,7 +5,7 @@ use sqlx::PgExecutor;
 
 use super::{devices_repo, DatabaseResult};
 
-use crate::models::{device::DeviceId, Device};
+use crate::models::{Device, DeviceId};
 
 const DEVICE_CACHE_TTL: u64 = 3600;
 

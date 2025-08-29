@@ -11,9 +11,7 @@ use std::env;
 use tower::ServiceExt;
 
 use atenea_rs::config::JwtConfig;
-use atenea_rs::models::{
-    AccessToken, CheckInRequest, Device, DeviceParams, RefreshRequest, RefreshToken,
-};
+use atenea_rs::models::{AccessToken, Device, RefreshRequest, RefreshToken};
 use atenea_rs::{app, db, services, AppState};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
@@ -64,7 +62,7 @@ pub async fn create_test_token_pair(
         .expect("Error fetching test device by uuid")
         .expect("Couldn't find test device");
 
-    services::build_token_pair(&mut *conn, device, jwt_config)
+    services::create_token_pair(&mut *conn, device, jwt_config)
         .await
         .expect("Error generating test access token")
 }
@@ -80,26 +78,6 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
             std::any::type_name::<T>()
         )
     })
-}
-
-pub async fn make_check_in_request(router: Router, device_params: DeviceParams) -> Response<Body> {
-    let request = CheckInRequest {
-        device: device_params,
-    };
-    let json_body = serde_json::to_string(&request).unwrap();
-
-    router
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/check_in")
-                .header("content-type", "application/json")
-                .header("x-forwarded-for", "8.8.8.8")
-                .body(Body::from(json_body))
-                .unwrap(),
-        )
-        .await
-        .unwrap()
 }
 
 pub async fn make_device_request(router: Router, auth_header: &str) -> Response<Body> {
