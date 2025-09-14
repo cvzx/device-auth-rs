@@ -1,4 +1,4 @@
-use rand::{rngs::OsRng, TryRngCore};
+use rand::{TryRngCore, rngs::OsRng};
 use sha2::{Digest, Sha256};
 
 pub fn secure_random_hex(byte_length: usize) -> String {

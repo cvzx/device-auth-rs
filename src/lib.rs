@@ -1,6 +1,7 @@
 use axum::Router;
 use routes::{api_routes, private_routes};
 use sqlx::PgPool;
+use std::sync::Arc;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnFailure, DefaultOnResponse, TraceLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -19,7 +20,7 @@ mod utils;
 pub struct AppState {
     pub pg_pool: PgPool,
     pub redis_pool: deadpool_redis::Pool,
-    pub jwt_config: config::JwtConfig,
+    pub jwt_config: Arc<config::JwtConfig>,
 }
 
 pub async fn app(app_state: AppState) -> Router {

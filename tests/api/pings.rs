@@ -1,7 +1,3 @@
-use atenea_rs::config::JwtConfig;
-use atenea_rs::models::{AccessTokenClaims, Device};
-use atenea_rs::AppState;
-
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode};
 use axum::Router;
@@ -10,9 +6,12 @@ use sqlx::PgPool;
 use tokio::time::{sleep, Duration as TokioDuration};
 use tower::ServiceExt;
 
+use atenea_rs::config::JwtConfig;
+use atenea_rs::AppState;
+
 use crate::common::{
-    build_auth_header, create_test_app_with_jwt_config, create_test_token_pair, fetch_saved_device,
-    make_logout_request, make_public_ping_request,
+    build_auth_header, create_auth_token_with_iat_and_state, create_test_app_with_jwt_config,
+    create_test_token_pair, fetch_saved_device, make_logout_request, make_public_ping_request,
 };
 
 struct PingTestSetup(Router, String, AppState);
@@ -33,17 +32,6 @@ async fn setup_for_ping_test_with_jwt_config(
     let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
 
     PingTestSetup(app, access_token.token, state)
-}
-
-fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
-    let claims =
-        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
-    jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &state.jwt_config.keys.encoding,
-    )
-    .expect("Failed to encode test access token")
 }
 
 async fn make_private_ping_request(app: Router) -> Response<Body> {
@@ -179,6 +167,7 @@ async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_dis
     let PingTestSetup(app, _access_token, state) =
         setup_for_ping_test_with_jwt_config(&pg_pool, jwt_config).await;
 
+    // TODO: rewrite with exprire token helper
     // Create expired access_token without iss claim
     let iat_day_ago = (Utc::now() - Duration::days(1)).timestamp() as u64;
     let device = fetch_saved_device(&state.pg_pool).await;

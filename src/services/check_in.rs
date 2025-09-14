@@ -1,6 +1,6 @@
+use crate::AppState;
 use crate::db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens};
 use crate::models::{AccessToken, NewDevice, RefreshToken};
-use crate::AppState;
 
 use super::{errors::ServiceResult, tokens};
 

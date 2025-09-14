@@ -1,5 +1,5 @@
 use axum::http::{Request, Response, StatusCode};
-use axum::{body::Body, extract::ConnectInfo, Router};
+use axum::{Router, body::Body, extract::ConnectInfo};
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;

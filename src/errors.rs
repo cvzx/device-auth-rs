@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::{db::DatabaseError, services::errors::ServiceError};
 
+// TODO: move to extractors/authentication?
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {
     #[error("Access token is missing")]
@@ -25,14 +26,19 @@ pub enum AuthError {
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        let status = match self {
-            AuthError::MissingAccessToken => StatusCode::UNAUTHORIZED,
-            AuthError::InvalidToken => StatusCode::UNAUTHORIZED,
-            AuthError::TokenBlacklisted => StatusCode::UNAUTHORIZED,
-            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        #[derive(Serialize)]
+        struct ErrorResponse {
+            message: &'static str,
+        }
+
+        let (status, message) = match self {
+            AuthError::MissingAccessToken => (StatusCode::UNAUTHORIZED, "Authentication required"),
+            AuthError::InvalidToken => (StatusCode::UNAUTHORIZED, "Invalid authentication"),
+            AuthError::TokenBlacklisted => (StatusCode::UNAUTHORIZED, "Invalid authentication1"),
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error"),
         };
 
-        status.into_response()
+        (status, Json(ErrorResponse { message })).into_response()
     }
 }
 
@@ -89,7 +95,7 @@ impl IntoResponse for AppError {
 
             _ => (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "Internal server error".to_owned(),
+                self.to_string(), //"Internal server error2".to_owned(),
             ),
         };
 

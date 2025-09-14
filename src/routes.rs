@@ -1,10 +1,10 @@
 use axum::{
+    Router,
     http::StatusCode,
     routing::{delete, get, post},
-    Router,
 };
 
-use crate::{handlers, AppState};
+use crate::{AppState, handlers};
 
 pub fn api_routes() -> Router<AppState> {
     Router::new()

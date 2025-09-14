@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
+use axum::RequestPartsExt;
 use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
-use axum::RequestPartsExt;
-use axum_extra::headers::{authorization::Bearer, Authorization};
 use axum_extra::TypedHeader;
+use axum_extra::headers::{Authorization, authorization::Bearer};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
+use crate::AppState;
+use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
-use crate::AppState;
-use crate::{config::JwtConfig, db::access_tokens_repo as access_tokens};
 
 impl FromRequestParts<AppState> for AccessTokenClaims {
     type Rejection = AuthError;
@@ -21,11 +21,8 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
     ) -> Result<Self, Self::Rejection> {
         let redis_pool = &state.redis_pool;
         let decoding_key = &state.jwt_config.keys.decoding;
-        let JwtConfig {
-            issuer,
-            verify_expiration,
-            ..
-        } = &state.jwt_config;
+        let issuer = &state.jwt_config.issuer;
+        let verify_expiration = &state.jwt_config.verify_expiration;
 
         let token = extract_token(parts).await?;
 

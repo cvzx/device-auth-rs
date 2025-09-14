@@ -1,4 +1,4 @@
-use axum::{http::StatusCode, Router};
+use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 
 use crate::common::{create_test_app, create_test_auth_header, make_logout_request};

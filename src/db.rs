@@ -14,10 +14,10 @@ pub enum DatabaseError {
     #[error("Failed build redis pool")]
     RedisCreatePoolError(#[from] deadpool_redis::CreatePoolError),
 
-    #[error("Redis pool error {0}")]
+    #[error("Redis pool error: {0}")]
     RedisPoolError(#[from] deadpool_redis::PoolError),
 
-    #[error("Redis error")]
+    #[error("Redis error: {0}")]
     RedisError(#[from] deadpool_redis::redis::RedisError),
 
     #[error("Encoding to bincode failed")]

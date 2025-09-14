@@ -7,11 +7,11 @@ use chrono::{DateTime, Utc};
 use deadpool_redis::{Config, Runtime};
 use serde::de::DeserializeOwned;
 use sqlx::PgPool;
-use std::env;
+use std::{env, sync::Arc};
 use tower::ServiceExt;
 
 use atenea_rs::config::JwtConfig;
-use atenea_rs::models::{AccessToken, Device, RefreshRequest, RefreshToken};
+use atenea_rs::models::{AccessToken, AccessTokenClaims, Device, RefreshRequest, RefreshToken};
 use atenea_rs::{app, db, services, AppState};
 
 pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
@@ -30,7 +30,7 @@ pub async fn create_test_app_with_jwt_config(
     let app_state = AppState {
         pg_pool,
         redis_pool,
-        jwt_config,
+        jwt_config: Arc::new(jwt_config),
     };
 
     (app(app_state.clone()).await, app_state)
@@ -78,6 +78,14 @@ pub async fn deser_body<T: DeserializeOwned>(response: Response<Body>) -> T {
             std::any::type_name::<T>()
         )
     })
+}
+
+pub async fn body_string(response: Response<Body>) -> String {
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("Failed to read response body");
+
+    String::from_utf8_lossy(&body_bytes).to_string()
 }
 
 pub async fn make_device_request(router: Router, auth_header: &str) -> Response<Body> {
@@ -169,6 +177,17 @@ pub async fn make_get_refresh_tokens_request(
         )
         .await
         .unwrap()
+}
+
+pub fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
+    let claims =
+        AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
+    jsonwebtoken::encode(
+        &jsonwebtoken::Header::default(),
+        &claims,
+        &state.jwt_config.keys.encoding,
+    )
+    .expect("Failed to encode test access token")
 }
 
 pub async fn fetch_saved_device(pg_pool: &PgPool) -> Device {

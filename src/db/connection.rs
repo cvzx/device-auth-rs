@@ -1,5 +1,5 @@
 use deadpool_redis::{Config, PoolConfig, Runtime, Timeouts};
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::{env, time::Duration};
 
 use super::DatabaseResult;

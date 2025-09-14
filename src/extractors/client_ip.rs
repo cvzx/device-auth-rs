@@ -1,10 +1,10 @@
 use std::net::{IpAddr, SocketAddr};
 
 use axum::{
-    extract::{ConnectInfo, FromRequestParts},
-    http::{request::Parts, HeaderMap, HeaderName, StatusCode},
-    response::{IntoResponse, Response},
     RequestPartsExt,
+    extract::{ConnectInfo, FromRequestParts},
+    http::{HeaderMap, HeaderName, StatusCode, request::Parts},
+    response::{IntoResponse, Response},
 };
 
 use crate::AppState;

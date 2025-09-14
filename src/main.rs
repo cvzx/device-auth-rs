@@ -1,7 +1,7 @@
-use std::net::SocketAddr;
+use std::{net::SocketAddr, sync::Arc};
 use tokio::signal;
 
-use atenea_rs::{app, config::JwtConfig, db, AppState};
+use atenea_rs::{AppState, app, config::JwtConfig, db};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -10,7 +10,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         pg_pool: db::connection::create_pg_pool().await?,
         redis_pool: db::connection::create_redis_pool().await?,
-        jwt_config: JwtConfig::new(),
+        jwt_config: Arc::new(JwtConfig::new()),
     };
 
     let app = app(state).await;

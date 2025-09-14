@@ -3,7 +3,7 @@ use bincode::serde::decode_from_slice;
 use deadpool_redis::redis::AsyncCommands;
 use sqlx::PgExecutor;
 
-use super::{devices_repo, DatabaseResult};
+use super::{DatabaseResult, devices_repo};
 
 use crate::models::{Device, DeviceId};
 

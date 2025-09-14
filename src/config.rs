@@ -13,15 +13,19 @@ pub struct JwtConfig {
 
 impl JwtConfig {
     pub fn new() -> JwtConfig {
+        // TODO: Add JWT_VERSION as we have in rails atm
         let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
+        // TODO: add default fallback value
         let ttl = std::env::var("JWT_TTL")
             .expect("JWT_TTL must be set")
             .parse::<u64>()
             .expect("Incorrect JWT_TTL value");
+        // TODO: add default fallback value
         let long_ttl = std::env::var("JWT_LONG_TTL")
             .expect("JWT_LONG_TTL must be set")
             .parse::<u64>()
             .expect("Incorrect JWT_LONG_TTL value");
+        // TODO: add default fallback value
         let refresh_token_ttl = std::env::var("REFRESH_TOKEN_TTL")
             .expect("REFRESH_TOKEN_TTL must be set")
             .parse::<u64>()
