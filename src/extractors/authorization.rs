@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use axum::RequestPartsExt;
 use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
+use axum::RequestPartsExt;
+use axum_extra::headers::{authorization::Bearer, Authorization};
 use axum_extra::TypedHeader;
-use axum_extra::headers::{Authorization, authorization::Bearer};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
-use crate::AppState;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
+use crate::AppState;
 
 impl FromRequestParts<AppState> for AccessTokenClaims {
     type Rejection = AuthError;
@@ -20,9 +20,9 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let redis_pool = &state.redis_pool;
-        let decoding_key = &state.jwt_config.keys.decoding;
-        let issuer = &state.jwt_config.issuer;
-        let verify_expiration = &state.jwt_config.verify_expiration;
+        let decoding_key = &state.settings.jwt.keys.decoding;
+        let issuer = &state.settings.jwt.issuer;
+        let verify_expiration = &state.settings.jwt.verify_expiration;
 
         let token = extract_token(parts).await?;
 
@@ -48,8 +48,8 @@ impl FromRequestParts<AppState> for ExpiredTokenAllowed {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         let redis_pool = &state.redis_pool;
-        let issuer = &state.jwt_config.issuer;
-        let decoding_key = &state.jwt_config.keys.decoding;
+        let issuer = &state.settings.jwt.issuer;
+        let decoding_key = &state.settings.jwt.keys.decoding;
 
         let token = extract_token(parts).await?;
 

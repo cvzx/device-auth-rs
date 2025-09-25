@@ -16,11 +16,11 @@ mod handlers;
 mod routes;
 mod utils;
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct AppState {
     pub pg_pool: PgPool,
     pub redis_pool: deadpool_redis::Pool,
-    pub jwt_config: Arc<config::JwtConfig>,
+    pub settings: Arc<config::Settings>,
 }
 
 pub async fn app(app_state: AppState) -> Router {

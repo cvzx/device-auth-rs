@@ -1,39 +1,41 @@
-use deadpool_redis::{Config, PoolConfig, Runtime, Timeouts};
-use sqlx::{PgPool, postgres::PgPoolOptions};
-use std::{env, time::Duration};
+use deadpool_redis::{Runtime, Timeouts};
+use secrecy::ExposeSecret;
+use sqlx::{postgres::PgPoolOptions, PgPool};
+use std::time::Duration;
+
+use crate::config;
 
 use super::DatabaseResult;
 
-pub async fn create_pg_pool() -> DatabaseResult<PgPool> {
-    let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set");
-
+pub async fn create_pg_pool(config: &config::DatabaseConfig) -> DatabaseResult<PgPool> {
     let pool = PgPoolOptions::new()
-        .max_connections(45)
-        .acquire_timeout(Duration::from_secs(5))
-        .connect(&database_url)
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .acquire_timeout(Duration::from_secs(config.connect_timeout_seconds))
+        .connect(config.url.expose_secret())
         .await?;
 
     Ok(pool)
 }
 
-pub async fn create_redis_pool() -> DatabaseResult<deadpool_redis::Pool> {
-    let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
+pub async fn create_redis_pool(
+    config: &config::RedisConfig,
+) -> DatabaseResult<deadpool_redis::Pool> {
+    let mut deadpool_config = deadpool_redis::Config::from_url(config.url.expose_secret());
 
-    let mut config = Config::from_url(redis_url);
-
-    let pool_config = PoolConfig {
-        max_size: 15,
+    let pool_config = deadpool_redis::PoolConfig {
+        max_size: config.pool_size,
 
         timeouts: Timeouts {
-            wait: Some(Duration::from_secs(5)),
-            create: Some(Duration::from_secs(5)),
+            wait: Some(Duration::from_secs(config.wait_timeout_seconds)),
+            create: Some(Duration::from_secs(config.create_timeout_seconds)),
             ..Default::default()
         },
 
         ..Default::default()
     };
 
-    config.pool = Some(pool_config);
+    deadpool_config.pool = Some(pool_config);
 
-    Ok(config.create_pool(Some(Runtime::Tokio1))?)
+    Ok(deadpool_config.create_pool(Some(Runtime::Tokio1))?)
 }

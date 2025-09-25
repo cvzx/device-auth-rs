@@ -16,7 +16,7 @@ pub async fn refresh_tokens(
     let AppState {
         pg_pool,
         redis_pool,
-        jwt_config,
+        settings,
     } = &state;
 
     let mut tx = pg_pool.begin().await?;
@@ -33,9 +33,9 @@ pub async fn refresh_tokens(
         .await?
         .ok_or(ServiceError::DeviceNotFound(device_id))?;
 
-    let new_tokens = create_token_pair(&mut *tx, device, jwt_config).await?;
+    let new_tokens = create_token_pair(&mut *tx, device, &settings.jwt).await?;
 
-    revoke_access_token(redis_pool, claims, jwt_config).await?;
+    revoke_access_token(redis_pool, claims, &settings.jwt).await?;
 
     tx.commit().await?;
 

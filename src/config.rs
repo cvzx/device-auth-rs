@@ -1,71 +1,96 @@
+use config::{Config, ConfigError, Environment, File};
 use jsonwebtoken::{DecodingKey, EncodingKey};
+use secrecy::{ExposeSecret, SecretBox};
 
-#[derive(Clone)]
+#[derive(Debug, serde::Deserialize)]
+pub struct ServerConfig {
+    pub port: u16,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct DatabaseConfig {
+    pub url: SecretBox<String>,
+    pub max_connections: u32,
+    pub min_connections: u32,
+    pub connect_timeout_seconds: u64,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct RedisConfig {
+    pub url: SecretBox<String>,
+    pub pool_size: usize,
+    pub wait_timeout_seconds: u64,
+    pub create_timeout_seconds: u64,
+}
+
+#[derive(Debug, serde::Deserialize)]
 pub struct JwtConfig {
+    /// Optional issuer claim for JWT validation (typically env/domain)
     pub issuer: Option<String>,
+
+    /// Time-to-live for standard access tokens in seconds
+    /// Used for regular API requests
     pub ttl: u64,
+
+    /// Time-to-live for long-lived access tokens in seconds
     pub long_ttl: u64,
+
+    /// Time-to-live for refresh tokens in seconds
+    /// Used to obtain new access tokens without re-authentication
     pub refresh_token_ttl: u64,
+
+    /// Grace period in seconds for accepting blacklisted tokens
+    /// Helps handle race conditions during token revocation
     pub blacklisted_token_graceful: u64,
+
+    /// Whether to validate token expiration times
+    /// Should only be false in development/testing
     pub verify_expiration: bool,
+
+    pub version: u64,
+
+    pub secret: SecretBox<String>,
+
+    /// Encoding and decoding keys derived from JWT_SECRET
+    #[serde(skip)]
     pub keys: Keys,
 }
 
-impl JwtConfig {
-    pub fn new() -> JwtConfig {
-        // TODO: Add JWT_VERSION as we have in rails atm
-        let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
-        // TODO: add default fallback value
-        let ttl = std::env::var("JWT_TTL")
-            .expect("JWT_TTL must be set")
-            .parse::<u64>()
-            .expect("Incorrect JWT_TTL value");
-        // TODO: add default fallback value
-        let long_ttl = std::env::var("JWT_LONG_TTL")
-            .expect("JWT_LONG_TTL must be set")
-            .parse::<u64>()
-            .expect("Incorrect JWT_LONG_TTL value");
-        // TODO: add default fallback value
-        let refresh_token_ttl = std::env::var("REFRESH_TOKEN_TTL")
-            .expect("REFRESH_TOKEN_TTL must be set")
-            .parse::<u64>()
-            .expect("Incorrect REFRESH_TOKEN_TTL value");
-        let verify_expiration = std::env::var("VERIFY_EXPIRATION")
-            .is_ok_and(|val| matches!(val.to_lowercase().as_str(), "true" | "1" | "yes" | "on"));
-        let issuer = std::env::var("ISSUER").ok();
-
-        let blacklisted_token_graceful = std::env::var("BLACKLISTED_TOKEN_GRACEFUL")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .filter(|&val| val <= 300) // Max 5 minutes
-            .unwrap_or(60);
-
-        JwtConfig {
-            issuer,
-            ttl,
-            long_ttl,
-            refresh_token_ttl,
-            verify_expiration,
-            blacklisted_token_graceful,
-            keys: Keys::new(secret.as_bytes()),
-        }
-    }
+#[derive(Debug, serde::Deserialize)]
+pub struct Settings {
+    pub server: ServerConfig,
+    pub database: DatabaseConfig,
+    pub redis: RedisConfig,
+    pub jwt: JwtConfig,
 }
 
-impl Default for JwtConfig {
-    fn default() -> Self {
-        let secret = "Dummy secret";
-        let issuer = "Dummy issuer".to_string();
+impl Settings {
+    pub fn new() -> Result<Self, ConfigError> {
+        let run_mode = std::env::var("RUN_MODE").unwrap_or_else(|_| "development".into());
 
-        Self {
-            issuer: Some(issuer),
-            ttl: 900,
-            long_ttl: 86400,
-            refresh_token_ttl: 604800,
-            verify_expiration: true,
-            blacklisted_token_graceful: 0,
-            keys: Keys::new(secret.as_bytes()),
-        }
+        Self::with_mode(&run_mode)
+    }
+
+    pub fn with_mode(run_mode: &str) -> Result<Settings, ConfigError> {
+        let mut settings = Config::builder()
+            .add_source(File::with_name("config/default"))
+            .add_source(File::with_name(&format!("config/{run_mode}")).required(false))
+            .add_source(
+                Environment::with_prefix("APP")
+                    .prefix_separator("_")
+                    .separator("__"),
+            )
+            .build()?
+            .try_deserialize::<Settings>()?;
+
+        let secret = format!(
+            "{}-{}",
+            settings.jwt.secret.expose_secret(),
+            settings.jwt.version
+        );
+        settings.jwt.keys = Keys::new(secret.as_bytes());
+
+        Ok(settings)
     }
 }
 
@@ -81,5 +106,17 @@ impl Keys {
             encoding: EncodingKey::from_secret(secret),
             decoding: DecodingKey::from_secret(secret),
         }
+    }
+}
+
+impl std::fmt::Debug for Keys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Keys { [REDACTED] }")
+    }
+}
+
+impl Default for Keys {
+    fn default() -> Self {
+        Self::new(b"")
     }
 }

@@ -1,22 +1,24 @@
 use axum::http::{Request, Response, StatusCode};
-use axum::{Router, body::Body, extract::ConnectInfo};
+use axum::{body::Body, extract::ConnectInfo, Router};
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
+use atenea_rs::models::{CheckInRequest, DeviceParams, TokensResponse};
+
 use crate::common::{
-    build_auth_header, create_test_app, deser_body, fetch_refresh_token, fetch_saved_device,
+    build_auth_header, deser_body, fetch_refresh_token, fetch_saved_device,
     make_public_ping_request,
 };
-use atenea_rs::models::{CheckInRequest, DeviceParams, TokensResponse};
+use crate::common::{TestApp, TestAppBuilder};
 
 const TEST_SOCKET_ADDR: &str = "1.2.3.4:12345";
 const TEST_FORWARDED_IPS: &str = "203.0.113.195, 198.51.100.178, 192.0.2.146";
 
-struct CheckInTestSetup(Router);
+struct CheckInTestSetup(TestApp);
 
-async fn setup_for_check_in_test(pg_pool: &PgPool) -> CheckInTestSetup {
-    let (app, _) = create_test_app(pg_pool.clone()).await;
+async fn setup_check_in_test(pg_pool: PgPool) -> CheckInTestSetup {
+    let app = TestAppBuilder::new().build(pg_pool).await;
 
     CheckInTestSetup(app)
 }
@@ -70,21 +72,21 @@ pub async fn make_check_in_request(
 
 #[sqlx::test]
 async fn test_check_in_creates_device_and_returns_tokens(pg_pool: PgPool) {
-    let CheckInTestSetup(app) = setup_for_check_in_test(&pg_pool).await;
+    let CheckInTestSetup(TestApp { router, state }) = setup_check_in_test(pg_pool).await;
 
     let device_params = create_test_device_params();
-    let response = make_check_in_request(app.clone(), device_params.clone(), None).await;
+    let response = make_check_in_request(router.clone(), device_params.clone(), None).await;
     assert_eq!(response.status(), StatusCode::OK);
 
     // Device should be saved correctly
-    let saved_device = fetch_saved_device(&pg_pool).await;
+    let saved_device = fetch_saved_device(&state.pg_pool).await;
     assert_eq!(saved_device.device_uuid, device_params.device_uuid);
     assert_eq!(saved_device.serial_number, device_params.serial_number);
 
     let response_tokens: TokensResponse = deser_body(response).await;
 
     // Refresh token should be created for saved device
-    let saved_refresh_token = fetch_refresh_token(&pg_pool).await;
+    let saved_refresh_token = fetch_refresh_token(&state.pg_pool).await;
     assert_eq!(saved_refresh_token.device_id, saved_device.id);
 
     // Response tokens should be correct
@@ -94,7 +96,7 @@ async fn test_check_in_creates_device_and_returns_tokens(pg_pool: PgPool) {
 
     // Request to ping endpoint under authorization with new access token should succeed
     let auth_header = build_auth_header(&response_tokens.access_token);
-    let response = make_public_ping_request(app, &auth_header).await;
+    let response = make_public_ping_request(router, &auth_header).await;
     assert_eq!(response.status(), StatusCode::OK);
 }
 
@@ -103,15 +105,13 @@ mod ip_extraction {
 
     #[sqlx::test]
     async fn uses_leftmost_forwarded_ip_when_it_present(pg_pool: PgPool) {
-        let CheckInTestSetup(app) = setup_for_check_in_test(&pg_pool).await;
+        let CheckInTestSetup(TestApp { router, state }) = setup_check_in_test(pg_pool).await;
 
         let device_params = create_test_device_params();
-        let response =
-            make_check_in_request(app.clone(), device_params.clone(), Some(TEST_FORWARDED_IPS))
-                .await;
+        let response = make_check_in_request(router, device_params, Some(TEST_FORWARDED_IPS)).await;
         assert_eq!(response.status(), StatusCode::OK);
 
-        let saved_device = fetch_saved_device(&pg_pool).await;
+        let saved_device = fetch_saved_device(&state.pg_pool).await;
         assert_eq!(
             saved_device.current_sign_in_ip,
             Some("203.0.113.195".to_string())
@@ -120,11 +120,11 @@ mod ip_extraction {
 
     #[sqlx::test]
     async fn falls_back_to_connect_info_when_no_x_forwarded_for(pg_pool: PgPool) {
-        let CheckInTestSetup(app) = setup_for_check_in_test(&pg_pool).await;
+        let CheckInTestSetup(TestApp { router, state }) = setup_check_in_test(pg_pool).await;
 
         let device_params = create_test_device_params();
         let response = make_check_in_request(
-            app,
+            router,
             device_params,
             None, // No X-Forwarded-For
         )
@@ -132,7 +132,7 @@ mod ip_extraction {
 
         assert_eq!(response.status(), StatusCode::OK);
 
-        let saved_device = fetch_saved_device(&pg_pool).await;
+        let saved_device = fetch_saved_device(&state.pg_pool).await;
         assert_eq!(saved_device.current_sign_in_ip, Some("1.2.3.4".to_string()));
     }
 }

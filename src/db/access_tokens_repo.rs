@@ -30,6 +30,7 @@ pub async fn blacklist_token(
     }
 
     let mut conn = conn.get().await?;
+
     let key = format!("blacklist:jti:{}", &claims.jti);
     let effective_at = now + jwt_config.blacklisted_token_graceful as i64;
     let ttl = claims.exp - now as u64;

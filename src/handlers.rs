@@ -80,11 +80,11 @@ pub async fn logout_handler(
 ) -> Result<StatusCode, AppError> {
     let AppState {
         redis_pool,
-        jwt_config,
+        settings,
         ..
     } = &app_state;
 
-    services::revoke_access_token(redis_pool, claims, jwt_config).await?;
+    services::revoke_access_token(redis_pool, claims, &settings.jwt).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }

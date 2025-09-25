@@ -1,34 +1,36 @@
-use axum::{Router, http::StatusCode};
+use axum::http::StatusCode;
 use sqlx::PgPool;
 
-use crate::common::{
-    create_test_app, create_test_auth_header, deser_body, fetch_saved_device, make_device_request,
-};
 use atenea_rs::models::{Device, DeviceResponse};
 
-struct DeviceTestSetup(Router, Device, String);
+use crate::common::{create_test_auth_header, deser_body, fetch_saved_device, make_device_request};
+use crate::common::{TestApp, TestAppBuilder};
 
-async fn setup_for_device_test(pg_pool: &PgPool) -> DeviceTestSetup {
-    let (app, state) = create_test_app(pg_pool.clone()).await;
-    let device = fetch_saved_device(&state.pg_pool).await;
-    let auth_header = create_test_auth_header(state, &device.device_uuid).await;
+struct DeviceTestSetup(TestApp, Device, String);
+
+async fn setup_device_test(pg_pool: PgPool) -> DeviceTestSetup {
+    let app = TestAppBuilder::new().build(pg_pool).await;
+
+    let device = fetch_saved_device(&app.state.pg_pool).await;
+    let auth_header = create_test_auth_header(app.state.clone(), &device.device_uuid).await;
 
     DeviceTestSetup(app, device, auth_header)
 }
 
 #[sqlx::test(fixtures("devices"))]
 async fn test_device_returns_unauthorized_with_invalid_token(pg_pool: PgPool) {
-    let (app, _) = create_test_app(pg_pool.clone()).await;
+    let DeviceTestSetup(TestApp { router, .. }, ..) = setup_device_test(pg_pool).await;
 
-    let response = make_device_request(app, "Bearer invalid-token").await;
+    let response = make_device_request(router, "Bearer invalid-token").await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test(fixtures("devices"))]
 async fn test_device_returns_device_info(pg_pool: PgPool) {
-    let DeviceTestSetup(app, device, auth_header) = setup_for_device_test(&pg_pool).await;
+    let DeviceTestSetup(TestApp { router, .. }, device, auth_header) =
+        setup_device_test(pg_pool).await;
 
-    let response = make_device_request(app, &auth_header).await;
+    let response = make_device_request(router, &auth_header).await;
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_device: DeviceResponse = deser_body(response).await;
@@ -40,15 +42,16 @@ async fn test_device_returns_device_info(pg_pool: PgPool) {
 // It should be removed after all tokens have been migrated.
 #[sqlx::test(fixtures("devices"))]
 async fn test_device_creates_default_device_when_device_not_found(pg_pool: PgPool) {
-    let DeviceTestSetup(app, device, auth_header) = setup_for_device_test(&pg_pool).await;
+    let DeviceTestSetup(TestApp { router, state }, device, auth_header) =
+        setup_device_test(pg_pool).await;
 
     // Delete all existing devices
     sqlx::query!("TRUNCATE devices CASCADE")
-        .execute(&pg_pool)
+        .execute(&state.pg_pool)
         .await
         .expect("Failed to truncate devices");
 
-    let response = make_device_request(app, &auth_header).await;
+    let response = make_device_request(router, &auth_header).await;
     assert_eq!(response.status(), StatusCode::OK);
 
     let response_device: DeviceResponse = deser_body(response).await;

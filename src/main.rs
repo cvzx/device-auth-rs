@@ -1,16 +1,19 @@
 use std::{net::SocketAddr, sync::Arc};
 use tokio::signal;
 
-use atenea_rs::{AppState, app, config::JwtConfig, db};
+use atenea_rs::{app, config::Settings, db, AppState};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(debug_assertions)]
     dotenv::dotenv().ok();
 
+    let settings = Settings::new()?;
+
     let state = AppState {
-        pg_pool: db::connection::create_pg_pool().await?,
-        redis_pool: db::connection::create_redis_pool().await?,
-        jwt_config: Arc::new(JwtConfig::new()),
+        pg_pool: db::connection::create_pg_pool(&settings.database).await?,
+        redis_pool: db::connection::create_redis_pool(&settings.redis).await?,
+        settings: Arc::new(settings),
     };
 
     let app = app(state).await;

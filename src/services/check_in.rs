@@ -1,6 +1,6 @@
-use crate::AppState;
 use crate::db::{devices_repo as devices, refresh_tokens_repo as refresh_tokens};
 use crate::models::{AccessToken, NewDevice, RefreshToken};
+use crate::AppState;
 
 use super::{errors::ServiceResult, tokens};
 
@@ -9,7 +9,7 @@ pub async fn check_in(
     new_device: NewDevice,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
     let pg_pool = &state.pg_pool;
-    let jwt_config = &state.jwt_config;
+    let jwt_config = &state.settings.jwt;
 
     let mut tx = pg_pool.begin().await?;
 

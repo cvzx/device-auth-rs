@@ -4,37 +4,93 @@ use axum::{
     Router,
 };
 use chrono::{DateTime, Utc};
-use deadpool_redis::{Config, Runtime};
 use serde::de::DeserializeOwned;
 use sqlx::PgPool;
-use std::{env, sync::Arc};
+use std::sync::Arc;
 use tower::ServiceExt;
 
-use atenea_rs::config::JwtConfig;
+use atenea_rs::config::{JwtConfig, Settings};
 use atenea_rs::models::{AccessToken, AccessTokenClaims, Device, RefreshRequest, RefreshToken};
-use atenea_rs::{app, db, services, AppState};
+use atenea_rs::{db, services, AppState};
 
-pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
-    create_test_app_with_jwt_config(pg_pool, JwtConfig::default()).await
+#[derive(Debug)]
+pub struct TestApp {
+    pub router: Router,
+    pub state: AppState,
 }
 
-pub async fn create_test_app_with_jwt_config(
-    pg_pool: PgPool,
-    jwt_config: JwtConfig,
-) -> (Router, AppState) {
-    let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
-    let redis_pool = Config::from_url(redis_url)
-        .create_pool(Some(Runtime::Tokio1))
-        .unwrap();
-
-    let app_state = AppState {
-        pg_pool,
-        redis_pool,
-        jwt_config: Arc::new(jwt_config),
-    };
-
-    (app(app_state.clone()).await, app_state)
+#[derive(Debug)]
+pub struct TestAppBuilder {
+    settings: Settings,
 }
+
+impl TestAppBuilder {
+    pub fn new() -> Self {
+        let settings = Settings::with_mode("test").expect("Failed to load test config");
+
+        Self { settings }
+    }
+
+    pub fn with_jwt_expiration(mut self, verify: bool) -> Self {
+        self.settings.jwt.verify_expiration = verify;
+
+        self
+    }
+
+    pub fn with_jwt_blacklisted_token_graceful(mut self, period: u64) -> Self {
+        self.settings.jwt.blacklisted_token_graceful = period;
+
+        self
+    }
+
+    pub async fn build(self, pg_pool: PgPool) -> TestApp {
+        let redis_pool = db::connection::create_redis_pool(&self.settings.redis)
+            .await
+            .expect("Failed to create test redis connection");
+        let state = AppState {
+            pg_pool,
+            redis_pool,
+            settings: Arc::new(self.settings),
+        };
+        let router = atenea_rs::app(state.clone()).await;
+
+        TestApp { router, state }
+    }
+}
+
+//pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
+//    let settings = Settings::with_mode("test").expect("Failed to load test config");
+//
+//    let state = AppState {
+//        pg_pool,
+//        redis_pool: db::connection::create_redis_pool(&settings.redis)
+//            .await
+//            .expect("Failed to create test redis connection"),
+//        settings: Arc::new(settings),
+//    };
+//
+//    (app(state.clone()).await, state)
+//}
+
+//pub async fn create_test_app_with_jwt_config(
+//    pg_pool: PgPool,
+//    jwt_config: JwtConfig,
+//) -> (Router, AppState) {
+//    let settings = Settings::new();
+//
+//    let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
+//    let redis_pool = Config::from_url(redis_url)
+//        .create_pool(Some(Runtime::Tokio1))
+//        .unwrap();
+//
+//    let app_state = AppState {
+//        pg_pool,
+//        redis_pool,
+//        settings: Arc::new(jwt_config),
+//    };
+//
+//    (app(app_state.clone()).await, app_state)
+//}
 
 pub async fn create_test_auth_header(state: AppState, device_uuid: &str) -> String {
     let (AccessToken { token, .. }, _) = create_test_token_pair(state, device_uuid).await;
@@ -49,7 +105,7 @@ pub async fn create_test_token_pair(
     let AppState {
         pg_pool,
         redis_pool: _,
-        jwt_config,
+        settings,
     } = &state;
 
     let mut conn = pg_pool
@@ -62,7 +118,7 @@ pub async fn create_test_token_pair(
         .expect("Error fetching test device by uuid")
         .expect("Couldn't find test device");
 
-    services::create_token_pair(&mut *conn, device, jwt_config)
+    services::create_token_pair(&mut *conn, device, &settings.jwt)
         .await
         .expect("Error generating test access token")
 }
@@ -179,13 +235,17 @@ pub async fn make_get_refresh_tokens_request(
         .unwrap()
 }
 
-pub fn create_auth_token_with_iat_and_state(device: Device, iat: u64, state: &AppState) -> String {
+pub fn create_auth_token_with_iat_and_state(
+    device: Device,
+    iat: u64,
+    config: &JwtConfig,
+) -> String {
     let claims =
         AccessTokenClaims::from_device(device, "test_jti".to_string(), None, iat, iat + 60);
     jsonwebtoken::encode(
         &jsonwebtoken::Header::default(),
         &claims,
-        &state.jwt_config.keys.encoding,
+        &config.keys.encoding,
     )
     .expect("Failed to encode test access token")
 }
