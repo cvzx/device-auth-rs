@@ -1,17 +1,21 @@
 [server]
+host="0.0.0.0"
 port=3000
 
 [database]
+# url = "postgres://user:pass@localhost/db"  # Set via APP_DATABASE__URL env var
 max_connections=45
 min_connections=2
 connect_timeout_seconds=5
 
 [redis]
+# url = "redis://localhost:6379"  # Set via APP_REDIS__URL env var
 pool_size=4
 wait_timeout_seconds=5
 create_timeout_seconds=5
 
 [jwt]
+# secret = "CHANGE_ME"  # Set via APP_JWT__SECRET env var
 ttl=900
 long_ttl=86400
 refresh_token_ttl=604800

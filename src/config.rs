@@ -4,6 +4,7 @@ use secrecy::{ExposeSecret, SecretBox};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct ServerConfig {
+    pub host: String,
     pub port: u16,
 }
 

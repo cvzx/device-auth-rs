@@ -158,7 +158,7 @@ async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_dis
         .build(pg_pool)
         .await;
 
-    // TODO: Generate expired token
+    // Generate expired token
     let device_uuid = "fixture-550e8400-e29b-41d4-a716";
     let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
     let expired_token = expire_token(&access_token.token, &state.settings.jwt);
@@ -178,6 +178,7 @@ async fn test_public_ping_returns_unauthorized_with_expired_token_if_verify_expi
         .build(pg_pool)
         .await;
 
+    // Generate expired token
     let device_uuid = "fixture-550e8400-e29b-41d4-a716";
     let (AccessToken { token, .. }, _) = create_test_token_pair(state.clone(), device_uuid).await;
     let expired_token = expire_token(&token, &state.settings.jwt);

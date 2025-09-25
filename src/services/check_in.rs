@@ -8,8 +8,9 @@ pub async fn check_in(
     state: AppState,
     new_device: NewDevice,
 ) -> ServiceResult<(AccessToken, RefreshToken)> {
-    let pg_pool = &state.pg_pool;
-    let jwt_config = &state.settings.jwt;
+    let AppState {
+        pg_pool, settings, ..
+    } = state;
 
     let mut tx = pg_pool.begin().await?;
 
@@ -18,7 +19,7 @@ pub async fn check_in(
     refresh_tokens::delete_by_device(&mut *tx, device.id).await?;
 
     let (access_token, refresh_token) =
-        tokens::create_token_pair(&mut *tx, device, jwt_config).await?;
+        tokens::create_token_pair(&mut *tx, device, &settings.jwt).await?;
 
     tx.commit().await?;
 
