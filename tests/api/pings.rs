@@ -73,150 +73,171 @@ async fn make_public_ping_request_with_access_token_in_query(
     .unwrap()
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_private_ping_returns_ok_without_auth(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+mod private_endpoint {
+    use super::*;
 
-    let response = make_private_ping_request(router).await;
-    assert_eq!(response.status(), StatusCode::OK);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_returns_ok_without_auth(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+
+        let response = make_private_ping_request(router).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_ok_with_valid_auth(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+mod auth_validation {
+    use super::*;
 
-    let auth_header = build_auth_header(&access_token);
-    let response = make_public_ping_request(router, &auth_header).await;
-    assert_eq!(response.status(), StatusCode::OK);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_returns_ok_with_valid_auth(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+
+        let auth_header = build_auth_header(&access_token);
+        let response = make_public_ping_request(router, &auth_header).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_returns_unauthorized_with_malformed_token(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+
+        let response = make_public_ping_request(router, "malformed token").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_returns_unauthorized_with_invalid_bearer_token(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+
+        let response = make_public_ping_request(router, "Bearer invalid-token").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_returns_unauthorized_without_auth_header(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+
+        let response = make_public_ping_request_without_auth(router).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_unauthorized_with_malformed_token(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+mod token_blacklisting {
+    use super::*;
 
-    let response = make_public_ping_request(router, "malformed token").await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_rejects_blacklisted_token(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+
+        // Logout
+        let auth_header = build_auth_header(&access_token);
+        let response = make_logout_request(router.clone(), &auth_header).await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+        // Old access token should now be invalid
+        let response = make_public_ping_request(router, &auth_header).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_accepts_during_grace_period(pg_pool: PgPool) {
+        let grace_period = 1;
+
+        // Enable blacklisted token_graceful period
+        let TestApp { router, state } = TestAppBuilder::new()
+            .with_jwt_blacklisted_token_graceful(grace_period)
+            .build(pg_pool)
+            .await;
+
+        let device_uuid = "fixture-550e8400-e29b-41d4-a716";
+        let (AccessToken { token, .. }, ..) =
+            create_test_token_pair(state.clone(), device_uuid).await;
+
+        // Logout
+        let auth_header = build_auth_header(&token);
+        let response = make_logout_request(router.clone(), &auth_header).await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+        // Old access token should be valid during grace period
+        let response = make_public_ping_request(router.clone(), &auth_header).await;
+        assert_eq!(response.status(), StatusCode::OK);
+
+        sleep(TokioDuration::from_secs(grace_period)).await;
+
+        // Old access token should be invalid after grace period
+        let response = make_public_ping_request(router.clone(), &auth_header).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_unauthorized_with_invalid_bearer_token(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+mod query_param_auth {
+    use super::*;
 
-    let response = make_public_ping_request(router, "Bearer invalid-token").await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_accepts_token_in_query(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+
+        let response =
+            make_public_ping_request_with_access_token_in_query(router, &access_token).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_unauthorized_without_auth_header(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, ..) = setup_ping_test(pg_pool).await;
+mod token_iss_validation {
+    use super::*;
 
-    let response = make_public_ping_request_without_auth(router).await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_accepts_token_without_iss(pg_pool: PgPool) {
+        let PingTestSetup(TestApp { router, state }, ..) = setup_ping_test(pg_pool).await;
+
+        let device = fetch_saved_device(&state.pg_pool).await;
+        let iat = Utc::now().timestamp() as u64;
+        let token = create_auth_token_with_iat_and_state(device, iat, &state.settings.jwt);
+
+        let response = make_public_ping_request_with_access_token_in_query(router, &token).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_unauthorized_with_blacklisted_token(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+mod token_verify_expiration {
+    use super::*;
 
-    // Logout
-    let auth_header = build_auth_header(&access_token);
-    let response = make_logout_request(router.clone(), &auth_header).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_accepts_expired_token_if_verify_expiration_disabled(pg_pool: PgPool) {
+        // Disable verifying token expiration
+        let TestApp { router, state } = TestAppBuilder::new()
+            .with_jwt_expiration(false)
+            .build(pg_pool)
+            .await;
 
-    // Old access token should now be invalid
-    let response = make_public_ping_request(router, &auth_header).await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-}
+        // Generate expired token
+        let device_uuid = "fixture-550e8400-e29b-41d4-a716";
+        let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
+        let expired_token = expire_token(&access_token.token, &state.settings.jwt);
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_ok_with_access_token_in_query_params(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, .. }, access_token) = setup_ping_test(pg_pool).await;
+        let response =
+            make_public_ping_request_with_access_token_in_query(router, &expired_token).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 
-    let response = make_public_ping_request_with_access_token_in_query(router, &access_token).await;
-    assert_eq!(response.status(), StatusCode::OK);
-}
+    #[sqlx::test(fixtures("devices"))]
+    async fn test_rejects_expired_token_if_verify_expiration_enabled(pg_pool: PgPool) {
+        // Enable verifying token expiration
+        let TestApp { router, state } = TestAppBuilder::new()
+            .with_jwt_expiration(true)
+            .build(pg_pool)
+            .await;
 
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_ok_with_access_token_without_iss(pg_pool: PgPool) {
-    let PingTestSetup(TestApp { router, state }, ..) = setup_ping_test(pg_pool).await;
+        // Generate expired token
+        let device_uuid = "fixture-550e8400-e29b-41d4-a716";
+        let (AccessToken { token, .. }, _) =
+            create_test_token_pair(state.clone(), device_uuid).await;
+        let expired_token = expire_token(&token, &state.settings.jwt);
 
-    let device = fetch_saved_device(&state.pg_pool).await;
-    let iat = Utc::now().timestamp() as u64;
-    let token = create_auth_token_with_iat_and_state(device, iat, &state.settings.jwt);
-
-    let response = make_public_ping_request_with_access_token_in_query(router, &token).await;
-    assert_eq!(response.status(), StatusCode::OK);
-}
-
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_ok_with_expired_token_if_verify_expiration_disabled(
-    pg_pool: PgPool,
-) {
-    // Disable verifying token expiration
-    let TestApp { router, state } = TestAppBuilder::new()
-        .with_jwt_expiration(false)
-        .build(pg_pool)
-        .await;
-
-    // Generate expired token
-    let device_uuid = "fixture-550e8400-e29b-41d4-a716";
-    let (access_token, _) = create_test_token_pair(state.clone(), device_uuid).await;
-    let expired_token = expire_token(&access_token.token, &state.settings.jwt);
-
-    let response =
-        make_public_ping_request_with_access_token_in_query(router, &expired_token).await;
-    assert_eq!(response.status(), StatusCode::OK);
-}
-
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_unauthorized_with_expired_token_if_verify_expiration_enabled(
-    pg_pool: PgPool,
-) {
-    // Enable verifying token expiration
-    let TestApp { router, state } = TestAppBuilder::new()
-        .with_jwt_expiration(true)
-        .build(pg_pool)
-        .await;
-
-    // Generate expired token
-    let device_uuid = "fixture-550e8400-e29b-41d4-a716";
-    let (AccessToken { token, .. }, _) = create_test_token_pair(state.clone(), device_uuid).await;
-    let expired_token = expire_token(&token, &state.settings.jwt);
-
-    let response =
-        make_public_ping_request_with_access_token_in_query(router, &expired_token).await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-}
-
-#[sqlx::test(fixtures("devices"))]
-async fn test_public_ping_returns_ok_with_blacklisted_token_during_graceful_period(
-    pg_pool: PgPool,
-) {
-    let grace_period = 1;
-
-    // Enable blacklisted token_graceful period
-    let TestApp { router, state } = TestAppBuilder::new()
-        .with_jwt_blacklisted_token_graceful(grace_period)
-        .build(pg_pool)
-        .await;
-
-    let device_uuid = "fixture-550e8400-e29b-41d4-a716";
-    let (AccessToken { token, .. }, ..) = create_test_token_pair(state.clone(), device_uuid).await;
-
-    // Logout
-    let auth_header = build_auth_header(&token);
-    let response = make_logout_request(router.clone(), &auth_header).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-
-    // Old access token should be valid during grace period
-    let response = make_public_ping_request(router.clone(), &auth_header).await;
-    assert_eq!(response.status(), StatusCode::OK);
-
-    sleep(TokioDuration::from_secs(grace_period)).await;
-
-    // Old access token should be invalid after grace period
-    let response = make_public_ping_request(router.clone(), &auth_header).await;
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let response =
+            make_public_ping_request_with_access_token_in_query(router, &expired_token).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
 }
 
 fn expire_token(access_token: &str, config: &JwtConfig) -> String {
