@@ -1,20 +1,20 @@
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode};
-use axum::Router;
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Algorithm, Validation};
 use sqlx::PgPool;
-use tokio::time::{sleep, Duration as TokioDuration};
+use tokio::time::{Duration as TokioDuration, sleep};
 use tower::ServiceExt;
 
 use atenea_rs::config::JwtConfig;
 use atenea_rs::models::{AccessToken, AccessTokenClaims};
 
+use crate::common::{TestApp, TestAppBuilder};
 use crate::common::{
     build_auth_header, create_auth_token_with_iat_and_state, create_test_token_pair,
     fetch_saved_device, make_logout_request, make_public_ping_request,
 };
-use crate::common::{TestApp, TestAppBuilder};
 
 struct PingTestSetup(TestApp, String);
 

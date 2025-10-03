@@ -6,11 +6,11 @@ use sqlx::PgPool;
 use atenea_rs::config::JwtConfig;
 use atenea_rs::models::{AccessTokenClaims, TokensResponse};
 
+use crate::common::{TestApp, TestAppBuilder};
 use crate::common::{
     build_auth_header, create_test_token_pair, deser_body, fetch_saved_device,
     make_get_refresh_tokens_request, make_post_refresh_tokens_request, make_public_ping_request,
 };
-use crate::common::{TestApp, TestAppBuilder};
 
 struct RefreshTokenTestSetup(TestApp, String, String);
 

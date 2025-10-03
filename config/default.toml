@@ -17,6 +17,7 @@ create_timeout_seconds=5
 [jwt]
 # secret = "CHANGE_ME"  # Set via APP_JWT__SECRET env var
 ttl=900
+issuer="issuer"
 long_ttl=86400
 refresh_token_ttl=604800
 verify_expiration=true

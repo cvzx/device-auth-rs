@@ -11,16 +11,10 @@ services:
         hard: 65536
     environment:
       - RUST_LOG=error
-      - HOST=0.0.0.0
-      - PORT=3000
-      - DATABASE_URL=postgres://atenea:atenea@db:5432/atenea_development
-      # - DATABASE_URL=postgres://atenea:atenea@172.17.0.1:5435/atenea_development
-      - REDIS_URL=redis://redis:6379
-      - JWT_SECRET=my-secret-key
-      - ISSUER=TEST_ISSUER
-      - JWT_TTL=250
-      - JWT_LONG_TTL=31536000
-      - REFRESH_TOKEN_TTL=604800
+      - APP_DATABASE__URL=postgres://atenea:atenea@db:5432/atenea_development
+      # - APP_DATABASE__URL=postgres://atenea:atenea@172.17.0.1:5435/atenea_development
+      - APP_REDIS__URL=redis://redis:6379
+      - APP_JWT__SECRET=my-secret-key
     depends_on:
       - db
       - redis
@@ -64,6 +58,7 @@ services:
       - /var/run:/var/run:rw
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
 
   grafana:
     image: grafana/grafana-oss:latest

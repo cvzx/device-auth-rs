@@ -1,7 +1,7 @@
 use axum::{
+    Router,
     body::Body,
     http::{Request, Response},
-    Router,
 };
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
@@ -11,7 +11,7 @@ use tower::ServiceExt;
 
 use atenea_rs::config::{JwtConfig, Settings};
 use atenea_rs::models::{AccessToken, AccessTokenClaims, Device, RefreshRequest, RefreshToken};
-use atenea_rs::{db, services, AppState};
+use atenea_rs::{AppState, db, services};
 
 #[derive(Debug)]
 pub struct TestApp {

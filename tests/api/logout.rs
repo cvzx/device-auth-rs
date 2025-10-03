@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
-use crate::common::{create_test_auth_header, make_logout_request};
 use crate::common::{TestApp, TestAppBuilder};
+use crate::common::{create_test_auth_header, make_logout_request};
 
 struct LogoutTestSetup(TestApp, String);
 

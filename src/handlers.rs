@@ -1,18 +1,18 @@
 use axum::{
+    Json,
     extract::{Query, State},
     http::StatusCode,
-    Json,
 };
 use chrono::Utc;
 
 use crate::{
+    AppState,
     errors::{AppError, AuthError},
     extractors::ExpiredTokenAllowed,
     models::{
         AccessTokenClaims, CheckInRequest, DeviceResponse, NewDevice, RefreshRequest,
         TokensResponse,
     },
-    AppState,
 };
 use crate::{extractors::ClientIp, services};
 

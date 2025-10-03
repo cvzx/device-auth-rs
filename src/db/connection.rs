@@ -1,6 +1,6 @@
 use deadpool_redis::{Runtime, Timeouts};
 use secrecy::ExposeSecret;
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::time::Duration;
 
 use crate::config;

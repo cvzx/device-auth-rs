@@ -1,6 +1,6 @@
+use crate::AppState;
 use crate::db::{devices_cached_repo as devices, refresh_tokens_repo as refresh_tokens};
 use crate::models::{AccessToken, AccessTokenClaims, RefreshToken};
-use crate::AppState;
 
 use super::{
     create_token_pair,

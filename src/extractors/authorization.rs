@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
+use axum::RequestPartsExt;
 use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
-use axum::RequestPartsExt;
-use axum_extra::headers::{authorization::Bearer, Authorization};
 use axum_extra::TypedHeader;
+use axum_extra::headers::{Authorization, authorization::Bearer};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
+use crate::AppState;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
-use crate::AppState;
 
 impl FromRequestParts<AppState> for AccessTokenClaims {
     type Rejection = AuthError;
