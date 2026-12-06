@@ -1,5 +1,5 @@
 services:
-  atenea-rs:
+  device_auth:
     build:
       context: .
       dockerfile: Dockerfile
@@ -10,11 +10,12 @@ services:
         soft: 65536
         hard: 65536
     environment:
-      - RUST_LOG=error
-      - APP_DATABASE__URL=postgres://atenea:atenea@db:5432/atenea_development
-      # - APP_DATABASE__URL=postgres://atenea:atenea@172.17.0.1:5435/atenea_development
+      - RUST_LOG=debug
+      - APP_DATABASE__URL=postgres://device_auth:device_auth@db:5432/device_auth_development
+      # - APP_DATABASE__URL=postgres://device_auth:device_auth@172.17.0.1:5435/device_auth_development
       - APP_REDIS__URL=redis://redis:6379
       - APP_JWT__SECRET=my-secret-key
+      - RUN_MODE=development
     depends_on:
       - db
       - redis
@@ -27,9 +28,9 @@ services:
     # psql logs
     # command: postgres -c log_statement=all -c log_min_duration_statement=0
     environment:
-      POSTGRES_USER: atenea
-      POSTGRES_PASSWORD: atenea
-      POSTGRES_DB: atenea_development
+      POSTGRES_USER: device_auth
+      POSTGRES_PASSWORD: device_auth
+      POSTGRES_DB: device_auth_development
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -38,34 +39,34 @@ services:
     ports:
       - "6379:6379"
 
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-
-  cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
-    container_name: cadvisor
-    ports:
-      - "8080:8080"
-    volumes:
-      - /:/rootfs:ro
-      - /var/run:/var/run:rw
-      - /sys:/sys:ro
-      - /var/lib/docker/:/var/lib/docker:ro
-      - /dev/disk/:/dev/disk:ro
-
-  grafana:
-    image: grafana/grafana-oss:latest
-    ports:
-      - "3003:3000"
-    depends_on:
-      - prometheus
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: prometheus
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./prometheus.yml:/etc/prometheus/prometheus.yml
+  #   command:
+  #     - '--config.file=/etc/prometheus/prometheus.yml'
+  #
+  # cadvisor:
+  #   image: gcr.io/cadvisor/cadvisor:latest
+  #   container_name: cadvisor
+  #   ports:
+  #     - "8080:8080"
+  #   volumes:
+  #     - /:/rootfs:ro
+  #     - /var/run:/var/run:rw
+  #     - /sys:/sys:ro
+  #     - /var/lib/docker/:/var/lib/docker:ro
+  #     - /dev/disk/:/dev/disk:ro
+  #
+  # grafana:
+  #   image: grafana/grafana-oss:latest
+  #   ports:
+  #     - "3003:3000"
+  #   depends_on:
+  #     - prometheus
 
 volumes:
   postgres_data:

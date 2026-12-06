@@ -1,10 +1,10 @@
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
-use atenea_rs::models::{Device, DeviceResponse};
+use device_auth::models::{Device, DeviceResponse};
 
-use crate::common::{TestApp, TestAppBuilder};
 use crate::common::{create_test_auth_header, deser_body, fetch_saved_device, make_device_request};
+use crate::common::{TestApp, TestAppBuilder};
 
 struct DeviceTestSetup(TestApp, Device, String);
 

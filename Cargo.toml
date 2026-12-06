@@ -1,16 +1,16 @@
 [package]
-name = "atenea-rs"
+name = "device-auth"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-sha2 = "0.10"
-rand = "0.9"
+sha2 = "0.11"
+rand = "0.10"
 hex = "0.4"
 thiserror = "2.0"
-jsonwebtoken = "9.3"
+jsonwebtoken = { version = "10", features = ["aws_lc_rs"]}
 axum = { version = "0.8", features = ["macros"] }
-axum-extra = { version = "0.10", features = ["typed-header"] }
+axum-extra = { version = "0.12", features = ["typed-header"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["trace"]}
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -19,7 +19,7 @@ tokio = { version = "1", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "tls-native-tls", "chrono"] }
-deadpool-redis = "0.21"
+deadpool-redis = "0.23"
 dotenv = "0.15"
 bincode = { version = "2.0", features = ["serde"]}
 config = { version = "0.15", features = ["toml"] }
@@ -34,3 +34,4 @@ debug = false
 lto = true
 opt-level = 3
 codegen-units = 1
+strip = true

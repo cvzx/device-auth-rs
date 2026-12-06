@@ -1,4 +1,4 @@
-FROM rust:1.88 AS builder
+FROM rust:1.94.1-bookworm AS builder
 
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
@@ -18,8 +18,8 @@ RUN apt-get update && apt-get install -y \
       && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=builder /app/target/release/atenea-rs ./atenea-rs
+COPY --from=builder /app/target/release/device-auth ./device-auth
 COPY --from=builder /app/config ./config
 
 EXPOSE 3000
-CMD ["./atenea-rs"]
+CMD ["./device-auth"]

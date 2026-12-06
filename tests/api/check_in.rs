@@ -1,16 +1,16 @@
 use axum::http::{Request, Response, StatusCode};
-use axum::{Router, body::Body, extract::ConnectInfo};
+use axum::{body::Body, extract::ConnectInfo, Router};
 use sqlx::PgPool;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-use atenea_rs::models::{CheckInRequest, DeviceParams, TokensResponse};
+use device_auth::models::{CheckInRequest, DeviceParams, TokensResponse};
 
-use crate::common::{TestApp, TestAppBuilder};
 use crate::common::{
     build_auth_header, deser_body, fetch_refresh_token, fetch_saved_device,
     make_public_ping_request,
 };
+use crate::common::{TestApp, TestAppBuilder};
 
 const TEST_SOCKET_ADDR: &str = "1.2.3.4:12345";
 const TEST_FORWARDED_IPS: &str = "203.0.113.195, 198.51.100.178, 192.0.2.146";

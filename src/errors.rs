@@ -1,7 +1,7 @@
 use axum::{
-    Json,
     http::StatusCode,
     response::{IntoResponse, Response},
+    Json,
 };
 use deadpool_redis::redis::RedisError;
 use serde::Serialize;
@@ -93,10 +93,7 @@ impl IntoResponse for AppError {
                 (StatusCode::UNAUTHORIZED, self.to_string())
             }
 
-            _ => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                self.to_string(), //"Internal server error2".to_owned(),
-            ),
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, self.to_string()),
         };
 
         (status, Json(ErrorResponse { message })).into_response()

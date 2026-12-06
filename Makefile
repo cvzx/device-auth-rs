@@ -1,8 +1,8 @@
 # Variables
-BINARY_NAME := atenea-rs
-DATABASE_URL ?= postgres://localhost/atenea_dev
+BINARY_NAME := device_auth-rs
+DATABASE_URL ?= postgres://localhost/device_auth_dev
 REDIS_URL ?= redis://localhost:6379
-RUST_LOG ?= info,atenea_rs=debug
+RUST_LOG ?= info,device_auth_rs=debug
 
 # Colors for help text
 CYAN := \033[36m

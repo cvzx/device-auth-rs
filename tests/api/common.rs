@@ -1,7 +1,7 @@
 use axum::{
-    Router,
     body::Body,
     http::{Request, Response},
+    Router,
 };
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
@@ -9,9 +9,9 @@ use sqlx::PgPool;
 use std::sync::Arc;
 use tower::ServiceExt;
 
-use atenea_rs::config::{JwtConfig, Settings};
-use atenea_rs::models::{AccessToken, AccessTokenClaims, Device, RefreshRequest, RefreshToken};
-use atenea_rs::{AppState, db, services};
+use device_auth::config::{JwtConfig, Settings};
+use device_auth::models::{AccessToken, AccessTokenClaims, Device, RefreshRequest, RefreshToken};
+use device_auth::{db, services, AppState};
 
 #[derive(Debug)]
 pub struct TestApp {
@@ -52,45 +52,11 @@ impl TestAppBuilder {
             redis_pool,
             settings: Arc::new(self.settings),
         };
-        let router = atenea_rs::app(state.clone()).await;
+        let router = device_auth::app(state.clone()).await;
 
         TestApp { router, state }
     }
 }
-
-//pub async fn create_test_app(pg_pool: PgPool) -> (Router, AppState) {
-//    let settings = Settings::with_mode("test").expect("Failed to load test config");
-//
-//    let state = AppState {
-//        pg_pool,
-//        redis_pool: db::connection::create_redis_pool(&settings.redis)
-//            .await
-//            .expect("Failed to create test redis connection"),
-//        settings: Arc::new(settings),
-//    };
-//
-//    (app(state.clone()).await, state)
-//}
-
-//pub async fn create_test_app_with_jwt_config(
-//    pg_pool: PgPool,
-//    jwt_config: JwtConfig,
-//) -> (Router, AppState) {
-//    let settings = Settings::new();
-//
-//    let redis_url = env::var("REDIS_URL").expect("REDIS_URL must be set");
-//    let redis_pool = Config::from_url(redis_url)
-//        .create_pool(Some(Runtime::Tokio1))
-//        .unwrap();
-//
-//    let app_state = AppState {
-//        pg_pool,
-//        redis_pool,
-//        settings: Arc::new(jwt_config),
-//    };
-//
-//    (app(app_state.clone()).await, app_state)
-//}
 
 pub async fn create_test_auth_header(state: AppState, device_uuid: &str) -> String {
     let (AccessToken { token, .. }, _) = create_test_token_pair(state, device_uuid).await;

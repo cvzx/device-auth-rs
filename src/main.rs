@@ -1,7 +1,7 @@
 use std::{net::SocketAddr, sync::Arc};
 use tokio::signal;
 
-use atenea_rs::{AppState, app, config::Settings, db};
+use device_auth::{app, config::Settings, db, AppState};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

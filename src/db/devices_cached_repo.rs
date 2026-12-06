@@ -3,7 +3,7 @@ use bincode::serde::decode_from_slice;
 use deadpool_redis::redis::AsyncCommands;
 use sqlx::PgExecutor;
 
-use super::{DatabaseResult, devices_repo};
+use super::{devices_repo, DatabaseResult};
 
 use crate::models::{Device, DeviceId};
 
@@ -27,7 +27,6 @@ pub async fn fetch_by_id(
     let device_opt = devices_repo::find_by_id(pg_conn, id).await?;
     if let Some(device) = &device_opt {
         let device = device.clone();
-        let key = key.clone();
 
         tokio::spawn(async move {
             if let Err(e) = cache_device(conn, device, &key).await {

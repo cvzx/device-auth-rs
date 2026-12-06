@@ -1,5 +1,5 @@
 services:
-  atenea-rs:
+  device_auth:
     build:
       context: .
       dockerfile: Dockerfile.dev
@@ -23,9 +23,9 @@ services:
     ports:
       - "5435:5432"
     environment:
-      POSTGRES_USER: atenea
-      POSTGRES_PASSWORD: atenea
-      POSTGRES_DB: atenea_development
+      POSTGRES_USER: device_auth
+      POSTGRES_PASSWORD: device_auth
+      POSTGRES_DB: device_auth_development
     volumes:
       - postgres_data_dev:/var/lib/postgresql/data
 

@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use axum::RequestPartsExt;
 use axum::extract::{FromRequestParts, Query};
 use axum::http::request::Parts;
+use axum::RequestPartsExt;
+use axum_extra::headers::{authorization::Bearer, Authorization};
 use axum_extra::TypedHeader;
-use axum_extra::headers::{Authorization, authorization::Bearer};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 
-use crate::AppState;
 use crate::db::access_tokens_repo as access_tokens;
 use crate::errors::AuthError;
 use crate::models::AccessTokenClaims;
+use crate::AppState;
 
 impl FromRequestParts<AppState> for AccessTokenClaims {
     type Rejection = AuthError;
@@ -22,7 +22,7 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         let redis_pool = &state.redis_pool;
         let decoding_key = &state.settings.jwt.keys.decoding;
         let issuer = &state.settings.jwt.issuer;
-        let verify_expiration = &state.settings.jwt.verify_expiration;
+        let verify_expiration = state.settings.jwt.verify_expiration;
 
         let token = extract_token(parts).await?;
 
@@ -30,7 +30,7 @@ impl FromRequestParts<AppState> for AccessTokenClaims {
         if let Some(issuer) = issuer {
             validation.set_issuer(&[issuer]);
         }
-        validation.validate_exp = *verify_expiration;
+        validation.validate_exp = verify_expiration;
 
         let claims = validate_token(redis_pool, token, decoding_key, validation).await?;
 
@@ -83,7 +83,7 @@ async fn extract_token_from_header(parts: &mut Parts) -> Result<String, AuthErro
 
 async fn extract_token_from_query_params(parts: &mut Parts) -> Result<String, AuthError> {
     let Query(mut params) = parts
-        // TODO: there is some optimizaiton to no parse to HashMap
+        // TODO: there is some optimizaiton to not to build a HashMap
         .extract::<Query<HashMap<String, String>>>()
         .await
         .map_err(|_| AuthError::MissingAccessToken)?;

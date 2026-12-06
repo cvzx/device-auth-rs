@@ -1,5 +1,4 @@
 [server]
-host="0.0.0.0"
 port=0
 
 [database]
@@ -19,6 +18,4 @@ create_timeout_seconds=1
 ttl=10
 long_ttl=30
 refresh_token_ttl=300
-verify_expiration=true
-version=0
 blacklisted_token_graceful=0
